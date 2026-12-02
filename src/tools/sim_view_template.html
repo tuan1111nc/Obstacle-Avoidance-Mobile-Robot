@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mô phỏng xe_dua</title>
+<style>
+:root {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a64; --line: #dcdad2;
+  --field: #fbfaf6; --grid: #ebe9e1; --wall: #1d1d1b; --obs: #c9ccd0; --obs-edge: #55595e;
+  --rand: #e8590c; --hyp: #e8590c; --route: #1c7ed6; --trail: #2b8a3e; --est: #ae3ec9;
+  --robot: #343a40; --ray: #f59f00; --ok: #2b8a3e; --bad: #c92a2a; --accent: #1c7ed6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141517; --panel: #1d1f22; --ink: #e9e9e6; --muted: #9a9b97; --line: #33363a;
+    --field: #1a1c1f; --grid: #26292d; --wall: #e9e9e6; --obs: #4a4f55; --obs-edge: #a5abb2;
+    --rand: #ff8a3d; --hyp: #ff8a3d; --route: #4dabf7; --trail: #51cf66; --est: #da77f2;
+    --robot: #dee2e6; --ray: #ffd43b; --ok: #51cf66; --bad: #ff6b6b; --accent: #4dabf7;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141517; --panel: #1d1f22; --ink: #e9e9e6; --muted: #9a9b97; --line: #33363a;
+  --field: #1a1c1f; --grid: #26292d; --wall: #e9e9e6; --obs: #4a4f55; --obs-edge: #a5abb2;
+  --rand: #ff8a3d; --hyp: #ff8a3d; --route: #4dabf7; --trail: #51cf66; --est: #da77f2;
+  --robot: #dee2e6; --ray: #ffd43b; --ok: #51cf66; --bad: #ff6b6b; --accent: #4dabf7;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 18px; margin: 0 0 4px; }
+.sub { color: var(--muted); margin: 0 0 14px; }
+.layout { display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
+@media (max-width: 820px) {
+  .layout { grid-template-columns: 1fr; }
+  .cases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .cases button { margin: 0; padding: 6px 8px; font-size: 13px; }
+}
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.cases button { display: block; width: 100%; text-align: left; margin: 0 0 6px; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink);
+  font: inherit; cursor: pointer; }
+.cases button.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.cases .res { display: block; font-size: 12px; color: var(--muted); }
+.cases .res b.ok { color: var(--ok); } .cases .res b.bad { color: var(--bad); }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ctrl button, .ctrl select { font: inherit; padding: 6px 12px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.ctrl input[type=range] { flex: 1; min-width: 160px; accent-color: var(--accent); }
+canvas { width: 100%; height: auto; display: block; border-radius: 8px; background: var(--field); }
+.stat { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+@media (max-width: 560px) { .stat { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat div { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.stat small { display: block; color: var(--muted); font-size: 11px; }
+.stat span { font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+.legend i { display: inline-block; width: 16px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 5px; }
+.note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Mô phỏng xe_dua trên sân thi</h1>
+  <p class="sub">Chạy đúng code firmware (robot_core.c, obstacle_avoid.c, map_data.c) trên máy tính, với mô hình motor theo số đo thật.</p>
+  <div class="layout">
+    <div class="card cases" id="cases"></div>
+    <div class="card">
+      <div class="ctrl">
+        <button id="play">▶ Chạy</button>
+        <select id="speed">
+          <option value="0.5">0.5×</option><option value="1">1×</option>
+          <option value="2" selected>2×</option><option value="4">4×</option>
+        </select>
+        <input type="range" id="seek" min="0" max="1000" value="0">
+      </div>
+      <canvas id="cv"></canvas>
+      <div class="stat">
+        <div><small>Thời gian từ START</small><span id="sT">-</span></div>
+        <div><small>Trạng thái</small><span id="sS">-</span></div>
+        <div><small>Nhánh đã chọn</small><span id="sB">-</span></div>
+        <div><small>Số lần lập lại đường</small><span id="sR">-</span></div>
+      </div>
+      <div class="legend">
+        <span><i style="border-color:var(--trail)"></i>Đường xe đi thật</span>
+        <span><i style="border-color:var(--route);border-top-style:dashed"></i>Tuyến đang bám</span>
+        <span><i style="border-color:var(--ray)"></i>Tia ToF</span>
+        <span><i style="border-color:var(--rand)"></i>Vật ngẫu nhiên thật</span>
+        <span><i style="border-color:var(--hyp);border-top-style:dotted"></i>4 vị trí giả định R0–R3</span>
+        <span><i style="border-color:var(--est)"></i>Vị trí xe tự ước lượng</span>
+      </div>
+      <p class="note">Mô phỏng có sai số bánh (+1.5 % / −1 %), lệch gyro và nhiễu ToF ~1 cm, nhưng không có trượt bánh hay phản xạ lạ như ngoài đời. Kết quả tốt ở đây chưa thay được chạy thử trên sân.</p>
+    </div>
+  </div>
+</div>
+<script>
+const DATA = /*__DATA__*/null;
+const STATE = ["Lái tay", "Chờ START", "Tuyến chung → Q", "Quét ToF tại Q", "Nhánh → đích",
+               "Bị nhấc xe", "Về đích", "Lập lại đường", "Kẹt"];
+const START_MS = 2500;
+const X0 = -0.05, X1 = 1.85, Y0 = -0.17, Y1 = 1.25;
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+let cur = 0, t = 0, playing = false, last = 0, S = 1;
+
+function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function resize() {
+  const w = cv.clientWidth || 800, h = w * (Y1 - Y0) / (X1 - X0), d = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * d); cv.height = Math.round(h * d); cv.style.height = h + "px";
+  S = cv.width / (X1 - X0); draw();
+}
+const px = x => (x - X0) * S, py = y => (Y1 - y) * S;
+
+function box(cx, cy, s, fill, edge, dash, lw) {
+  ctx.save(); ctx.setLineDash(dash || []); ctx.lineWidth = lw || 1.5 * devicePixelRatio;
+  const x = px(cx - s / 2), y = py(cy + s / 2), w = s * S;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, w, 3 * devicePixelRatio) : ctx.rect(x, y, w, w);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (edge) { ctx.strokeStyle = edge; ctx.stroke(); }
+  ctx.restore();
+}
+function line(pts, color, w, dash) {
+  if (pts.length < 2) return;
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w * devicePixelRatio; ctx.setLineDash(dash || []);
+  ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(px(pts[0][0]), py(pts[0][1]));
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(px(pts[i][0]), py(pts[i][1]));
+  ctx.stroke(); ctx.restore();
+}
+function text(s, x, y, color, size, align) {
+  ctx.fillStyle = color; ctx.font = `600 ${size * devicePixelRatio}px system-ui, sans-serif`;
+  ctx.textAlign = align || "center"; ctx.textBaseline = "middle"; ctx.fillText(s, px(x), py(y));
+}
+
+function drawField() {
+  const d = devicePixelRatio;
+  ctx.fillStyle = css("--field"); ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = css("--grid"); ctx.lineWidth = 1;
+  for (let x = 0; x <= 1.8001; x += 0.1) { ctx.beginPath(); ctx.moveTo(px(x), py(0)); ctx.lineTo(px(x), py(1.2)); ctx.stroke(); }
+  for (let y = 0; y <= 1.2001; y += 0.1) { ctx.beginPath(); ctx.moveTo(px(0), py(y)); ctx.lineTo(px(1.8), py(y)); ctx.stroke(); }
+  // khoi giua (gach cheo)
+  ctx.save(); ctx.beginPath(); ctx.rect(px(0.6), py(0.6), 0.6 * S, 0.6 * S); ctx.clip();
+  ctx.strokeStyle = css("--bad"); ctx.globalAlpha = 0.25; ctx.lineWidth = d;
+  for (let k = -0.6; k < 0.7; k += 0.04) { ctx.beginPath(); ctx.moveTo(px(0.6 + k), py(0)); ctx.lineTo(px(1.2 + k), py(0.6)); ctx.stroke(); }
+  ctx.restore();
+  const wall = css("--wall");
+  line([[0, 0], [0, 1.2], [1.8, 1.2], [1.8, 0]], wall, 4);
+  line([[0.6, 0], [0.6, 0.6], [1.2, 0.6], [1.2, 0]], wall, 4);
+  line([[0, 0], [0.6, 0]], css("--ok"), 3, [8 * d, 6 * d]);
+  for (let i = 0; i < 30; i++) {
+    ctx.fillStyle = i % 2 ? css("--field") : css("--wall");
+    ctx.fillRect(px(1.2 + i * 0.02), py(0.004), 0.02 * S, 0.008 * S);
+  }
+  text("XUẤT PHÁT", 0.3, -0.12, css("--ink"), 12); text("ĐÍCH", 1.5, -0.12, css("--ink"), 12);
+  [["Ô1", 0.04, 0.03], ["Ô2", 0.04, 0.63], ["Ô3", 0.64, 1.15], ["Ô4", 1.24, 1.15], ["Ô5", 1.24, 0.03]]
+    .forEach(([s, x, y]) => text(s, x, y, css("--muted"), 11, "left"));
+  DATA.static.forEach(([x0, y0, x1, y1, n]) => {
+    ctx.save(); ctx.lineWidth = 1.5 * d; ctx.beginPath(); ctx.rect(px(x0), py(y1), (x1 - x0) * S, (y1 - y0) * S);
+    ctx.fillStyle = css("--obs"); ctx.fill(); ctx.strokeStyle = css("--obs-edge"); ctx.stroke(); ctx.restore();
+    text(n, (x0 + x1) / 2, (y0 + y1) / 2, css("--ink"), 10);
+  });
+  DATA.random.forEach(([x, y], k) => { box(x, y, 0.10, null, css("--hyp"), [3 * d, 3 * d]); text("R" + k, x, y, css("--hyp"), 10); });
+}
+
+function frameAt(c, ms) {
+  const P = c.P; let lo = 0, hi = P.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (P[m][0] <= ms) lo = m; else hi = m - 1; }
+  return lo;
+}
+function routeAt(c, ms) { let r = []; for (const [m, pts] of c.R) { if (m <= ms) r = pts; else break; } return r; }
+
+function drawRobot(x, y, th) {
+  const d = devicePixelRatio, c = Math.cos(th), s = Math.sin(th);
+  const T = (bx, by) => [px(x + bx * c - by * s), py(y + bx * s + by * c)];
+  const poly = (pts, fill, edge) => {
+    ctx.beginPath(); pts.forEach((p, i) => { const q = T(p[0], p[1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+    ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 1.5 * d; ctx.stroke(); }
+  };
+  ctx.save(); ctx.globalAlpha = 0.9;
+  poly([[0.060, -0.0415], [0.060, 0.0415], [-0.039, 0.0415], [-0.039, -0.0415]], css("--panel"), css("--robot"));
+  [-1, 1].forEach(sd => poly([[0.017, sd * 0.038], [0.017, sd * 0.046], [-0.017, sd * 0.046], [-0.017, sd * 0.038]], css("--robot")));
+  poly([[0.058, 0], [0.030, 0.018], [0.030, -0.018]], css("--robot"));
+  ctx.restore();
+}
+
+function draw() {
+  if (!DATA) return;
+  drawField();
+  const c = DATA.cases[cur], d = devicePixelRatio;
+  if (c.obs) { box(c.obs[0], c.obs[1], 0.10, css("--rand"), css("--rand")); text("?", c.obs[0], c.obs[1], "#fff", 13); }
+  const ms = START_MS + t, i = frameAt(c, ms), f = c.P[i];
+  const rt = routeAt(c, ms);
+  line(rt, css("--route"), 2, [6 * d, 5 * d]);
+  rt.forEach(p => { ctx.fillStyle = css("--route"); ctx.beginPath(); ctx.arc(px(p[0]), py(p[1]), 3 * d, 0, 7); ctx.fill(); });
+  line(c.P.slice(0, i + 1).map(p => [p[1], p[2]]), css("--trail"), 2.5);
+  const [, x, y, th, ex, ey, st] = f;
+  // tia ToF
+  DATA.mounts.forEach(([lx, ly, al], k) => {
+    const z = f[10 + k]; if (!(z > 0)) return;
+    const ox = x + lx * Math.cos(th) - ly * Math.sin(th), oy = y + lx * Math.sin(th) + ly * Math.cos(th);
+    const a = th + al * Math.PI / 180, far = z > 1.2, L = far ? 0.12 : z;
+    ctx.save(); ctx.globalAlpha = far ? 0.35 : 0.85;
+    line([[ox, oy], [ox + L * Math.cos(a), oy + L * Math.sin(a)]], css("--ray"), 1.5, far ? [3 * d, 3 * d] : []);
+    if (!far) { ctx.fillStyle = css("--ray"); ctx.beginPath(); ctx.arc(px(ox + L * Math.cos(a)), py(oy + L * Math.sin(a)), 2.5 * d, 0, 7); ctx.fill(); }
+    ctx.restore();
+  });
+  drawRobot(x, y, th);
+  ctx.fillStyle = css("--est"); ctx.beginPath(); ctx.arc(px(ex), py(ey), 3 * d, 0, 7); ctx.fill();
+  // trang thai
+  document.getElementById("sT").textContent = Math.max(0, (f[0] - START_MS) / 1000).toFixed(1) + " s";
+  const atEnd = i === c.P.length - 1;
+  document.getElementById("sS").textContent = atEnd ? (c.ok ? "Về đích ✓" : "Lỗi / kẹt") : (STATE[st] || st);
+  const br = f[7];
+  document.getElementById("sB").textContent = br < 0 ? "chưa chọn" : "R" + br + (f[8] ? "" : " (chưa chắc)");
+  document.getElementById("sR").textContent = f[9];
+  const end = c.P[c.P.length - 1][0] - START_MS;
+  document.getElementById("seek").value = Math.round(1000 * t / end);
+}
+
+function tick(now) {
+  if (!playing) return;
+  const c = DATA.cases[cur], end = c.P[c.P.length - 1][0] - START_MS;
+  t += (now - last) * parseFloat(document.getElementById("speed").value); last = now;
+  if (t >= end) { t = end; playing = false; document.getElementById("play").textContent = "↺ Chạy lại"; }
+  draw(); if (playing) requestAnimationFrame(tick);
+}
+function setPlay(p) {
+  const c = DATA.cases[cur], end = c.P[c.P.length - 1][0] - START_MS;
+  if (p && t >= end) t = 0;
+  playing = p; document.getElementById("play").textContent = p ? "⏸ Dừng" : "▶ Chạy";
+  if (p) { last = performance.now(); requestAnimationFrame(tick); }
+}
+function select(k) {
+  cur = k; t = 0;
+  document.querySelectorAll("#cases button").forEach((b, i) => b.classList.toggle("on", i === k));
+  setPlay(true);
+}
+
+if (DATA) {
+  const box_ = document.getElementById("cases");
+  DATA.cases.forEach((c, k) => {
+    const b = document.createElement("button");
+    const tt = c.finish_ms > 0 ? ((c.finish_ms - START_MS) / 1000).toFixed(1) + " s" : "-";
+    b.innerHTML = `${c.title}<span class="res"><b class="${c.ok ? "ok" : "bad"}">${c.ok ? "Về đích" : "Lỗi"}</b> · ${tt} · hở vật ${(c.clear * 1000).toFixed(0)} mm</span>`;
+    b.onclick = () => select(k); box_.appendChild(b);
+  });
+  document.getElementById("play").onclick = () => setPlay(!playing);
+  document.getElementById("seek").oninput = e => {
+    const c = DATA.cases[cur], end = c.P[c.P.length - 1][0] - START_MS;
+    t = end * e.target.value / 1000; setPlay(false); draw();
+  };
+  window.addEventListener("resize", resize);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  resize(); select(0);
+}
+</script>
+</body>
+</html>

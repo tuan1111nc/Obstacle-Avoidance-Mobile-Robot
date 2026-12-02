@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="634" font-family="sans-serif" font-size="11">
+<rect width="100%" height="100%" fill="#f4f4f0"/>
+<rect x="20.000000" y="20.000000" width="810.000000" height="540.000000" fill="#e6e6e0" stroke="#111" stroke-width="3"/>
+<rect x="290.000000" y="290.000000" width="270.000000" height="270.000000" fill="#f3d6d0" stroke="#111" stroke-width="3"/>
+<rect x="200.000000" y="20.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="515.000000" y="20.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="380.000000" y="87.500000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="155.000000" y="132.500000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="560.000000" y="155.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="20.000000" y="200.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="290.000000" y="200.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="335.000000" y="245.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="425.000000" y="245.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="20.000000" y="290.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="245.000000" y="335.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="650.000000" y="335.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="132.500000" y="380.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="245.000000" y="425.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="785.000000" y="425.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="20.000000" y="470.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="650.000000" y="470.000000" width="45.000000" height="45.000000" fill="#999" stroke="#333"/>
+<rect x="672.500000" y="110.000000" width="45.000000" height="45.000000" fill="none" stroke="#d62728" stroke-dasharray="4 3" stroke-width="2"/>
+<text x="672.500000" y="107.000000" fill="#d62728">R0</text>
+<rect x="740.000000" y="222.500000" width="45.000000" height="45.000000" fill="none" stroke="#2ca02c" stroke-dasharray="4 3" stroke-width="2"/>
+<text x="740.000000" y="219.500000" fill="#2ca02c">R1</text>
+<rect x="582.500000" y="389.000000" width="45.000000" height="45.000000" fill="none" stroke="#9467bd" stroke-dasharray="4 3" stroke-width="2"/>
+<text x="582.500000" y="386.000000" fill="#9467bd">R2</text>
+<rect x="717.500000" y="501.500000" width="45.000000" height="45.000000" fill="none" stroke="#ff7f0e" stroke-dasharray="4 3" stroke-width="2"/>
+<text x="717.500000" y="498.500000" fill="#ff7f0e">R3</text>
+<polyline fill="none" stroke="#d62728" stroke-width="2" points="593.750000,278.750000 593.750000,589.250000"/>
+<polyline fill="none" stroke="#2ca02c" stroke-width="2" points="593.750000,278.750000 593.750000,589.250000"/>
+<polyline fill="none" stroke="#9467bd" stroke-width="2" points="593.750000,278.750000 737.750000,310.250000 746.750000,589.250000"/>
+<polyline fill="none" stroke="#ff7f0e" stroke-width="2" points="593.750000,278.750000 593.750000,589.250000"/>
+<polyline fill="none" stroke="#22aa22" stroke-width="4" stroke-opacity="0.6" points="517.250000,224.750000 593.750000,278.750000 593.750000,614.000000"/>
+<polyline fill="none" stroke="#1f5fd6" stroke-width="4" stroke-opacity="0.6" points="517.250000,224.750000 593.750000,278.750000 593.750000,393.500000 623.000000,425.000000 708.500000,425.000000 740.000000,456.500000 740.000000,614.000000"/>
+<polyline fill="none" stroke="#d62728" stroke-width="4" stroke-opacity="0.6" points="517.250000,224.750000 618.500000,249.500000 708.500000,294.500000 740.000000,335.000000 740.000000,614.000000"/>
+<polyline fill="none" stroke="#e0b000" stroke-width="4" stroke-opacity="0.6" points="517.250000,224.750000 479.000000,164.000000 542.000000,116.750000 641.000000,114.500000 704.000000,155.000000 740.000000,227.000000 740.000000,614.000000"/>
+<polyline fill="none" stroke="#16a37a" stroke-width="4" stroke-opacity="0.6" points="517.250000,224.750000 546.500000,240.500000 704.000000,240.500000 740.000000,281.000000 740.000000,614.000000"/>
+<polyline fill="none" stroke="#1f77b4" stroke-width="3" points="155.000000,584.750000 80.750000,386.750000 292.250000,148.250000 517.250000,224.750000 593.750000,278.750000"/>
+<circle cx="155.000000" cy="584.750000" r="3" fill="#1f77b4"/>
+<circle cx="80.750000" cy="386.750000" r="3" fill="#1f77b4"/>
+<circle cx="292.250000" cy="148.250000" r="3" fill="#1f77b4"/>
+<circle cx="517.250000" cy="224.750000" r="3" fill="#1f77b4"/>
+<circle cx="593.750000" cy="278.750000" r="3" fill="#1f77b4"/>
+<line x1="615.684709" y1="280.375134" x2="792.950104" y2="311.631806" stroke="#555" stroke-width="0.6" stroke-dasharray="2 2"/>
+<line x1="594.121679" y1="257.036310" x2="697.365437" y2="109.588942" stroke="#555" stroke-width="0.6" stroke-dasharray="2 2"/>
+<line x1="602.779239" y1="298.806055" x2="692.779239" y2="454.690628" stroke="#555" stroke-width="0.6" stroke-dasharray="2 2"/>
+<line x1="612.180921" y1="291.655470" x2="759.628289" y2="394.899228" stroke="#555" stroke-width="0.6" stroke-dasharray="2 2"/>
+<line x1="573.472927" y1="286.525783" x2="470.229168" y2="433.973151" stroke="#555" stroke-width="0.6" stroke-dasharray="2 2"/>
+<line x1="608.111038" y1="295.409325" x2="711.354796" y2="442.856693" stroke="#555" stroke-width="0.6" stroke-dasharray="2 2"/>
+<line x1="609.366714" y1="263.658919" x2="786.632110" y2="232.402247" stroke="#555" stroke-width="0.6" stroke-dasharray="2 2"/>
+<line x1="585.952863" y1="299.316409" x2="539.365435" y2="473.183057" stroke="#555" stroke-width="0.6" stroke-dasharray="2 2"/>
+<line x1="597.657084" y1="300.908174" x2="628.913756" y2="478.173570" stroke="#555" stroke-width="0.6" stroke-dasharray="2 2"/>
+<line x1="573.913635" y1="269.910253" x2="396.648240" y2="301.166925" stroke="#555" stroke-width="0.6" stroke-dasharray="2 2"/>
+<circle cx="593.750000" cy="278.750000" r="6" fill="#000"/><text x="601.750000" y="270.750000">Q</text>
+<text x="20" y="628">Xanh dam = tuyen chung; mau = nhanh R0..R3 (khung net dut cung mau); net dut xam = tia ToF khi quet tai Q</text>
+</svg>

@@ -1,0 +1,38 @@
+{
+  "_ghi_chu": "Toa do TAM cac khoi 10x10 cm, don vi met. Goc toa do = goc duoi-trai san, x sang phai, y len tren. Sua theo so do tren san that.",
+
+  "static_centers": [
+    [0.45, 1.15], [1.15, 1.15], [0.85, 1.00], [0.35, 0.90], [1.25, 0.85],
+    [0.05, 0.75], [0.65, 0.75], [0.75, 0.65], [0.95, 0.65], [0.05, 0.55],
+    [0.55, 0.45], [1.45, 0.45], [0.30, 0.35], [0.55, 0.25], [1.75, 0.25],
+    [0.05, 0.15], [1.45, 0.15]
+  ],
+
+  "static_boxes_cm": {
+    "_ghi_chu": "DO TREN SAN THAT (cm), tu mep TRONG bang dinh bien trai (x=0) va vach xuat phat (y=0). Moi khoi: [x_min, y_min, x_max, y_max] = canh trai, canh gan vach xuat phat, canh phai, canh xa. Khoi nao khong ghi o day thi dung 10x10 cm quanh static_centers. Vd: \"T5\": [0, 49, 12, 61]"
+  },
+
+  "random_centers": [
+    [1.50, 0.95], [1.65, 0.70], [1.30, 0.33], [1.60, 0.08]
+  ],
+
+  "corridors_cm": {
+    "_ghi_chu": "4 tuyen co dinh tu diem truoc Q (diem ke cuoi cua tuyen chung) ve dich: G thang x=127.5; B xuong x=127.5 toi y~37 roi cheo qua khe T12-T17 (y=30) sang x=160; R tu Q cheo sang x=160 tren T12; Y vong tren T5 xuong x=160. Goc re <= 55 do (vat cat goc thay goc vuong) de bo goc muot. Diem dau tien (truoc Q) duoc them tu dong. Xe chon tuyen ngan nhat con thoang; ca 4 bi chan moi dung A*. Them lai B, R 26/11 toi theo hinh nguoi dung ve. Don vi cm.",
+    "G": [[127.5, 62.5], [127.5, -12.0]],
+    "B": [[127.5, 62.5], [127.5, 37.0], [134.0, 30.0], [153.0, 30.0], [160.0, 23.0], [160.0, -12.0]],
+    "R": [[133.0, 69.0], [153.0, 59.0], [160.0, 50.0], [160.0, -12.0]],
+    "Y": [[102.0, 88.0], [116.0, 98.5], [138.0, 99.0], [152.0, 90.0], [160.0, 74.0], [160.0, -12.0]],
+    "X": [[117.0, 71.0], [152.0, 71.0], [160.0, 62.0], [160.0, -12.0]],
+    "_ghi_chu_X": "29/11: X (xanh, theo hinh nguoi dung) tu P di ngang y=71 duoi T5 (tam cach day T5 9 cm), qua tren vat dat tren T12 roi xuong x=160. Dung khi vat chan R/G/B nhung nam thap (dinh vat <= ~62 cm) -> khoi phai vong Y."
+  },
+
+  "start": { "x": 0.30, "y": -0.055, "theta_deg": 90, "_ghi_chu": "28/11: MUI XE CHAM mep vach xuat phat (mep gach, y=0); truc banh cach vach 5.5 cm. Truoc: -0.115 (mui cach vach 6 cm)" },
+
+  "tof_mount": [
+    { "lx":  0.042, "ly":  0.025, "alpha_deg":  25, "_note": "ToF1 = cheo TRAI (J6)" },
+    { "lx": -0.027, "ly":  0.040, "alpha_deg":  90, "_note": "ToF2 = hong TRAI (J2)" },
+    { "lx":  0.042, "ly": -0.025, "alpha_deg": -25, "_note": "ToF3 = cheo PHAI (J5)" },
+    { "lx":  0.050, "ly":  0.000, "alpha_deg":   0, "_note": "ToF4 = GIUA (J7)" },
+    { "lx": -0.027, "ly": -0.040, "alpha_deg": -90, "_note": "ToF5 = hong PHAI (J8)" }
+  ]
+}

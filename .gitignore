@@ -1,0 +1,30 @@
+# Build CubeIDE
+firmware/xe_dua/Debug/
+firmware/xe_dua/Release/
+# File khoa KiCad, file sao luu
+~*.lck
+*.bak
+*-backups/
+# Python
+__pycache__/
+*.pyc
+# Log Bluetooth tu bt_term.py
+logs/
+
+# Khong nop
+Luat thi Nhung.pdf
+CLAUDE.md
+HANDOFF.md
+TOM_TAT_XE_DUA.md
+KE_HOACH_2_VAT.md
+PHAN_TICH_SU_CO_RESET_MOTOR_START.md
+Nhập môn hệ thống nhúng/
+/1
+*.exe
+*.elf
+*.list
+luu_ban_30-11_toi/
+*.sfrview.prefs
+*.md
+!README.md
+*.lck

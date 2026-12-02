@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>xe_dua – Bảng theo dõi</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f4f5f2; --panel: #ffffff; --ink: #1d2125; --muted: #6b7178; --line: #d9dcd6;
+    --blue: #2f6fd6; --teal: #138a7e; --amber: #c98a00; --red: #cf3a32; --green: #2e8b47;
+    --orange: #e0701f; --purple: #7b4fc4; --slate: #4f5b66;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg);
+         display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--panel);
+           border-bottom: 1px solid var(--line); flex-wrap: wrap; flex: none; }
+  header h1 { font-size: 15px; margin: 0 6px 0 0; }
+  button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover { background: #eef0eb; }
+  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  button.primary:hover { background: #255bb3; }
+  button:disabled { opacity: .45; cursor: default; }
+  #conn { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #eceee9; font-weight: 600; }
+  #conn .dot { width: 10px; height: 10px; border-radius: 50%; background: #9aa0a6; }
+  #conn.ok .dot { background: var(--green); } #conn.busy .dot { background: var(--amber); } #conn.err .dot { background: var(--red); }
+  label.chk { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+  .spacer { flex: 1; }
+  #nosupport { display: none; background: #fde9d9; color: #7a3410; padding: 6px 12px; border-bottom: 1px solid #f3c7a5; flex: none; }
+
+  /* Bố cục vừa 1 màn hình: trái = bản đồ + thanh thời gian, phải = 2 tab */
+  main { flex: 1; min-height: 500px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(440px, 1fr); gap: 8px; padding: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .col { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+  @media (max-width: 900px) {
+    body { height: auto; display: block; }
+    main { display: block; }
+    main > .col { margin-bottom: 10px; }
+    #mapwrap { height: 62vh; }
+    #term { height: 300px; flex: none !important; }
+  }
+
+  .statebar { display: flex; gap: 10px; align-items: center; }
+  #state { flex: none; min-width: 170px; font-size: 16px; font-weight: 700; padding: 4px 10px; border-radius: 8px; color: #fff;
+           background: var(--slate); text-align: center; }
+  #state.blink { animation: blink .5s step-end infinite; }
+  @keyframes blink { 50% { opacity: .45; } }
+  #hint { font-size: 12px; line-height: 1.3; color: #3a4047; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #mapwrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  canvas#map { display: block; border-radius: 8px; background: #fbfbf9; }
+  #mapwrap { background: #fbfbf9; border-radius: 8px; }
+  .legend { display: flex; flex-wrap: nowrap; overflow: hidden; gap: 10px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .legend i { display: inline-block; width: 16px; height: 3px; vertical-align: middle; margin-right: 4px; }
+
+  /* Thanh thời gian */
+  .timeline { display: flex; gap: 6px; align-items: center; }
+  .seekbox { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  #tlStrip { width: 100%; height: 8px; display: block; border-radius: 3px; background: #eceee9; }
+  #seek { width: 100%; margin: 0; }
+  #tlInfo { min-width: 150px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: pre; line-height: 1.25; }
+  #btnLive.on { background: var(--green); color: #fff; border-color: var(--green); }
+  .timeline { background: #f7f8f5; border-radius: 8px; padding: 4px 6px; }
+  .timeline button, .timeline select { padding: 2px 8px; }
+  #viewing:empty { display: none; }
+  #viewing { font-size: 12px; color: #9a4410; }
+
+  /* Tab */
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex: none; }
+  .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 4px 12px; font-weight: 600; color: var(--muted); background: none; }
+  .tabs button.active { color: var(--ink); border-bottom-color: var(--blue); }
+  .tab { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+  .tab[hidden] { display: none; }
+  #tab-sen { overflow-y: auto; }
+
+  /* Tab 1: đồng hồ + tốc độ + số liệu + terminal */
+  .runrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; }
+  .box { background: #f7f8f5; border-radius: 8px; padding: 6px 8px; }
+  .k2 { color: var(--muted); font-size: 12px; }
+  .timerline { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; }
+  #timer { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  #timer.on { color: var(--blue); }
+  #timerSub { text-align: right; font-size: 11px; color: var(--muted); white-space: pre-line; line-height: 1.25; }
+  #swVal { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .k-btn { min-width: 30px; padding: 3px 7px; }
+  #vSlider { flex: 1; min-width: 60px; }
+  #vVal { min-width: 58px; text-align: center; font-variant-numeric: tabular-nums; }
+  #vNote { font-size: 11px; line-height: 1.3; margin-top: 3px; }
+  #vNote.warn { color: #9a4410; }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; flex: none; }
+  .stat { background: #f4f5f2; border-radius: 6px; padding: 2px 6px; }
+  .stat .k { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat .v { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stat.warn .v { color: var(--red); }
+  .tof { text-align: center; }
+  .tof.off { color: #a3a8ad; }
+  .tof.sus { background: #fde9d9; color: #9a4410; }
+  #info { font-size: 11px; color: var(--muted); white-space: pre-line; max-height: 2.8em; overflow-y: auto; flex: none; }
+  #info:empty { display: none; }
+  #term { flex: 1; min-height: 90px; overflow-y: auto; background: #15181b; color: #d7dde3; border-radius: 8px; padding: 6px 8px;
+          font: 12px/1.35 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-all; }
+  #term .sys { color: #7fc3ff; } #term .warn { color: #ff8a80; } #term .mark { color: #ffd166; } #term .sent { color: #a5d6a7; }
+  #term .cur { background: #2b4166; outline: 1px solid #5d86c9; }
+  #term .ts { color: #6f7a85; }
+  #keys { flex: 1; min-width: 120px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+
+  /* Tab 2: tình trạng + biểu đồ */
+  h3 { margin: 0 0 4px; font-size: 14px; }
+  #health { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 600; cursor: help; }
+  #healthWhy { font-size: 12px; margin-top: 4px; }
+  #healthWhy div { padding: 1px 0; }
+  #healthWhy b { margin-right: 6px; }
+  #healthWhy .why { color: var(--muted); }
+  .h-row { display: grid; grid-template-columns: 70px 82px 1fr; gap: 6px; align-items: baseline; padding: 3px 0;
+           border-top: 1px solid #eef0eb; font-size: 12px; }
+  .badge { display: inline-block; padding: 1px 5px; border-radius: 5px; font-size: 11px; font-weight: 700; text-align: center; color: var(--ink); }
+  .s-good { background: #dcf1dc; } .s-good::before { content: "✓ "; color: #0ca30c; }
+  .s-warn { background: #fdeec8; } .s-warn::before { content: "! "; color: #b37a00; }
+  .s-bad  { background: #f6d6d6; } .s-bad::before  { content: "✕ "; color: #d03b3b; }
+  .s-none { background: #eceee9; color: var(--muted); } .s-none::before { content: "– "; }
+  .h-row .why { color: var(--muted); }
+  .chartgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+  .tofgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+  .chart .t { font-weight: 600; font-size: 12px; }
+  .chart .sub { color: var(--muted); font-size: 11px; min-height: 1.3em; line-height: 1.3; }
+  .chart canvas { width: 100%; height: 150px; display: block; cursor: crosshair; }
+  .tofgrid .chart canvas { height: 120px; }
+  .lg { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: var(--muted); margin: 1px 0 2px; }
+  .lg i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 3px; }
+  .lg i.dash { border-top-style: dashed; }
+  textarea#paste { width: 100%; height: 120px; font: 12px Consolas, monospace; }
+  dialog { border: 1px solid var(--line); border-radius: 10px; width: min(700px, 92vw); }
+</style>
+</head>
+<body>
+<header>
+  <h1>xe_dua – Bảng theo dõi</h1>
+  <span id="conn"><span class="dot"></span><span id="connText">Chưa kết nối</span></span>
+  <button id="btnConnect" class="primary">Kết nối</button>
+  <button id="btnReconnect" title="Đóng rồi mở lại cổng đã chọn, không cần chọn lại">Kết nối lại</button>
+  <button id="btnDisconnect">Ngắt</button>
+  <button id="btnPick" title="Chọn lại cổng COM khác">Chọn cổng khác…</button>
+  <label class="chk"><input type="checkbox" id="auto" checked> Tự nối lại khi rớt</label>
+  <span class="spacer"></span>
+  <button id="btnOpenLog" title="Mở file log (logs/bt_*.txt hoặc log đã lưu) để xem lại lượt chạy">Mở log…</button>
+  <button id="btnPaste" title="Dán log copy từ PuTTY / terminal">Dán log…</button>
+  <button id="btnSave" title="Tải xuống toàn bộ log của phiên này">Lưu log</button>
+  <input type="file" id="file" accept=".txt,.log" hidden>
+</header>
+<div id="nosupport">Trình duyệt này không có Web Serial nên không kết nối Bluetooth được. Hãy mở bằng <b>Microsoft Edge</b> hoặc <b>Google Chrome</b> trên máy tính. Chế độ xem lại log vẫn dùng được.</div>
+
+<main>
+  <section class="card col">
+    <div class="statebar">
+      <div id="state">CHƯA CÓ DỮ LIỆU</div>
+      <div id="hint">Bấm “Kết nối”. Lần đầu chọn cổng “Standard Serial over Bluetooth link (COM3)”.</div>
+    </div>
+    <div id="mapwrap"><canvas id="map"></canvas></div>
+    <div class="legend">
+      <span><i style="background:#2f6fd6"></i>ToF khớp bản đồ</span>
+      <span><i style="background:#e0701f"></i>ToF ngắn hơn bản đồ ≥ 8 cm</span>
+      <span><i style="background:#b9bec3"></i>ngoài tầm</span>
+      <span><i style="background:#2e8b47"></i>chỗ đặt lại khi chỉnh xe</span>
+      <span><i style="background:#9fb4d8"></i>tuyến chung</span>
+      <span><i style="background:#22aa22"></i>G</span>
+      <span><i style="background:#2266dd"></i>B</span>
+      <span><i style="background:#cc3333"></i>R</span>
+      <span><i style="background:#d8a800"></i>Y</span>
+      <span><i style="background:#16a37a"></i>X</span>
+      <span><i style="background:#aab0b6"></i>vết xe</span>
+    </div>
+    <div class="timeline">
+      <button id="btnPlay" title="Phát lại từ chỗ đang kéo">▶</button>
+      <select id="speed" title="Tốc độ phát lại"><option value="1">1×</option><option value="2" selected>2×</option><option value="5">5×</option><option value="10">10×</option></select>
+      <div class="seekbox">
+        <canvas id="tlStrip" title="Màu = trạng thái xe theo thời gian"></canvas>
+        <input type="range" id="seek" min="0" max="0" value="0" title="Kéo để xem xe ở đâu và log gì tại thời điểm đó">
+      </div>
+      <span id="tlInfo"></span>
+      <button id="btnLive" class="on" title="Về dữ liệu trực tiếp">● Trực tiếp</button>
+    </div>
+    <div id="viewing"></div>
+  </section>
+
+  <section class="card col">
+    <div class="tabs">
+      <button data-tab="run" class="active">Chạy &amp; log</button>
+      <button data-tab="sen">Cảm biến &amp; biểu đồ</button>
+    </div>
+
+    <div class="tab" id="tab-run">
+      <div class="runrow">
+        <div class="box">
+          <div class="timerline">
+            <div><div class="k2">Thời gian lượt (xe tự đo)</div><div id="timer">00:00.0</div></div>
+            <div id="timerSub"></div>
+          </div>
+          <div class="row" style="margin-top:3px">
+            <span class="k2">Bấm tay:</span>
+            <button id="swStart" class="k-btn">▶ Bắt đầu</button><button id="swReset" class="k-btn">Đặt lại</button>
+            <span id="swVal">00:00.0</span>
+          </div>
+        </div>
+        <div class="box">
+          <div class="k2">Tốc độ tối đa (đổi khi CHỜ hoặc VỀ ĐÍCH)</div>
+          <div class="row" style="margin-top:3px">
+            <button id="vDown" class="k-btn" title="Giảm 1 cm/s">−</button>
+            <input type="range" id="vSlider" min="10" max="40" step="1" value="20">
+            <button id="vUp" class="k-btn" title="Tăng 1 cm/s">+</button>
+            <b id="vVal">20 cm/s</b>
+          </div>
+          <div class="row" style="margin-top:3px">
+            <button id="vSend" class="primary k-btn" title="Lệnh V..: ô 4/5 = giá trị này, tuyến chung giữ tỉ lệ">Gửi cả hai</button>
+            <button id="cSend" class="k-btn" title="Lệnh C..: chỉ tuyến chung (ô 1-3, chỉ có khối tĩnh)">Chỉ tuyến chung</button>
+            <button id="nSend" class="k-btn" title="Lệnh N..: chỉ ô 4/5 (có vật ngẫu nhiên)">Chỉ ô 4/5</button>
+          </div>
+          <div id="vNote"></div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Vị trí (cm)</div><div class="v" id="sPos">–</div></div>
+        <div class="stat"><div class="k">Hướng (độ)</div><div class="v" id="sTh">–</div></div>
+        <div class="stat"><div class="k">Waypoint</div><div class="v" id="sWp">–</div></div>
+        <div class="stat"><div class="k">Vạch đã qua</div><div class="v" id="sLn">–</div></div>
+        <div class="stat"><div class="k">Ô vật lạ</div><div class="v" id="sVat">–</div></div>
+        <div class="stat"><div class="k">Lập lại đường</div><div class="v" id="sRp">–</div></div>
+        <div class="stat"><div class="k">Nhánh</div><div class="v" id="sBr">–</div></div>
+        <div class="stat"><div class="k">ToF bị loại</div><div class="v" id="sRej">–</div></div>
+        <div class="stat"><div class="k">Ngắt lâu nhất</div><div class="v" id="sIsr">–</div></div>
+        <div class="stat"><div class="k">Độ bất định</div><div class="v" id="sSd">–</div></div>
+      </div>
+      <div class="stats" id="tofs"></div>
+      <div id="info"></div>
+      <div id="term"></div>
+      <div class="row">
+        <input id="keys" placeholder="Gõ ở đây: mỗi phím gửi ngay (như PuTTY), Enter = xuống dòng" autocomplete="off">
+        <button class="k-btn" data-k="T" title="Bật/tắt telemetry">T</button>
+        <button class="k-btn" data-k="0">0</button><button class="k-btn" data-k="1">1</button>
+        <button class="k-btn" data-k="2">2</button><button class="k-btn" data-k="3">3</button>
+        <button class="k-btn" data-k="4">4</button><button class="k-btn" data-k="5">5</button>
+        <button class="k-btn" data-k="6">6</button><button class="k-btn" data-k="7">7</button>
+        <button class="k-btn" data-k="8">8</button>
+        <button class="k-btn" data-k="&#13;" title="Enter">↵</button>
+        <button id="btnClear" class="k-btn" title="Chỉ xoá màn hình, log vẫn giữ để Lưu log">Xoá</button>
+      </div>
+    </div>
+
+    <div class="tab" id="tab-sen" hidden>
+      <div>
+        <h3>Cảm biến có ổn không? <span class="k2">(10 s tính tới thời điểm đang xem)</span></h3>
+        <div id="health"></div>
+        <div id="healthWhy"></div>
+      </div>
+      <div>
+        <h3>Biểu đồ <span class="k2">(30 s tính tới thời điểm đang xem; rê chuột để xem số)</span></h3>
+        <div class="chartgrid" id="chartgrid"></div>
+      </div>
+      <div>
+        <div class="lg"><b style="color:var(--ink)">ToF: đo so với bản đồ</b>
+          <span><i style="border-color:#2a78d6"></i>đo được</span><span><i class="dash" style="border-color:#7d848b"></i>bản đồ dự đoán (theo vị trí xe tin)</span>
+          <span>Trùng nhau = ToF và vị trí đều đúng. Đo ngắn hơn hẳn = có vật (hoặc vật ảo).</span></div>
+        <div class="tofgrid" id="tofgrid"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlgPaste">
+  <p style="margin-top:0"><b>Dán log</b> (copy từ PuTTY hoặc từ terminal) rồi bấm “Xem lại”.</p>
+  <textarea id="paste"></textarea>
+  <div class="row" style="justify-content:flex-end">
+    <button id="btnPasteCancel">Huỷ</button>
+    <button id="btnPasteOk" class="primary">Xem lại</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+/* ============================== DỮ LIỆU SÂN ==============================
+ * Chép từ firmware/xe_dua/Src/map_data.c (sinh bởi plan_routes.py). Đơn vị: mét.
+ * Nếu chạy lại plan_routes.py với field.json mới thì sửa lại các mảng này cho khớp. */
+const STATIC_BOXES = [
+  [0.40,1.10,0.50,1.20],[1.10,1.10,1.20,1.20],[0.80,0.95,0.90,1.05],[0.30,0.85,0.40,0.95],[1.20,0.80,1.30,0.90],
+  [0.00,0.70,0.10,0.80],[0.60,0.70,0.70,0.80],[0.70,0.60,0.80,0.70],[0.90,0.60,1.00,0.70],[0.00,0.50,0.10,0.60],
+  [0.50,0.40,0.60,0.50],[1.40,0.40,1.50,0.50],[0.25,0.30,0.35,0.40],[0.50,0.20,0.60,0.30],[1.70,0.20,1.80,0.30],
+  [0.00,0.10,0.10,0.20],[1.40,0.10,1.50,0.20]];
+const ROUTE_COMMON = [[0.300,-0.055],[0.135,0.385],[0.605,0.915],[1.105,0.745],[1.275,0.625]];
+/* 5 tuyến cố định (CORRIDOR trong map_data.c): G thẳng x=127.5, B qua khe T12-T17, R chéo trên T12, Y vòng trên T5, X ngang dưới T5 (29/11) */
+const CORRIDORS = [
+  { n: "G", c: "#22aa22", p: [[1.105,0.745],[1.275,0.625],[1.275,-0.065]] },
+  { n: "B", c: "#2266dd", p: [[1.105,0.745],[1.275,0.625],[1.275,0.370],[1.340,0.300],[1.530,0.300],[1.600,0.230],[1.600,-0.065]] },
+  { n: "R", c: "#cc3333", p: [[1.105,0.745],[1.330,0.690],[1.530,0.590],[1.600,0.500],[1.600,-0.065]] },
+  { n: "Y", c: "#d8a800", p: [[1.105,0.745],[1.020,0.880],[1.160,0.985],[1.380,0.990],[1.520,0.900],[1.600,0.740],[1.600,-0.065]] },
+  { n: "X", c: "#16a37a", p: [[1.105,0.745],[1.170,0.710],[1.520,0.710],[1.600,0.620],[1.600,-0.065]] },
+];
+const SECTION_LINES = [
+  [[0,0.1],[0.6,0.1]],[[0,0.2],[0.6,0.2]],[[0,0.3],[0.6,0.3]],[[0,0.4],[0.6,0.4]],[[0,0.5],[0.6,0.5]],[[0,0.6],[0.6,0.6]],
+  [[0.6,0.6],[0,0.9464]],[[0.6,0.6],[0.2536,1.2]],[[0.6,0.6],[0.6,1.2]],
+  [[0.7,0.6],[0.7,1.2]],[[0.8,0.6],[0.8,1.2]],[[0.9,0.6],[0.9,1.2]],[[1.0,0.6],[1.0,1.2]],[[1.1,0.6],[1.1,1.2]],[[1.2,0.6],[1.2,1.2]],
+  [[1.2,0.6],[1.5464,1.2]],[[1.2,0.6],[1.8,0.9464]],[[1.2,0.6],[1.8,0.6]],
+  [[1.2,0.5],[1.8,0.5]],[[1.2,0.4],[1.8,0.4]],[[1.2,0.3],[1.8,0.3]],[[1.2,0.2],[1.8,0.2]],[[1.2,0.1],[1.8,0.1]],[[1.2,0.0],[1.8,0.0]]];
+/* Vị trí lắp ToF: (lx, ly) m trong hệ xe (x tới trước, y sang trái, gốc = tâm trục bánh), góc (độ) */
+const TOF_MOUNT = [[0.042,0.025,25],[-0.027,0.040,90],[0.042,-0.025,-25],[0.050,0,0],[-0.027,-0.040,-90]];
+const NOSE = 0.055, TAIL = 0.040, HALF_W = 0.0415;
+const RAY_MAX = 1.5, SPREAD = 5 * Math.PI / 180;
+const WHEEL_BASE = 0.0792, IR_TAPE = 3350, IR_LIFT = 3500;   /* chép từ robot_config.h */
+
+/* ============================== RAYCAST (giống firmware) ============================== */
+function rayBox(ox, oy, dx, dy, b) {
+  let tmin = 0, tmax = RAY_MAX;
+  const o = [ox, oy], d = [dx, dy], lo = [b[0], b[1]], hi = [b[2], b[3]];
+  for (let k = 0; k < 2; k++) {
+    if (Math.abs(d[k]) < 1e-6) { if (o[k] < lo[k] || o[k] > hi[k]) return RAY_MAX; }
+    else {
+      let t1 = (lo[k] - o[k]) / d[k], t2 = (hi[k] - o[k]) / d[k];
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      if (t1 > tmin) tmin = t1;
+      if (t2 < tmax) tmax = t2;
+      if (tmin > tmax) return RAY_MAX;
+    }
+  }
+  return tmin > 0 ? tmin : RAY_MAX;
+}
+function rayMap(ox, oy, a) {
+  const dx = Math.cos(a), dy = Math.sin(a);
+  let d = RAY_MAX;
+  for (const b of STATIC_BOXES) d = Math.min(d, rayBox(ox, oy, dx, dy, b));
+  return d;
+}
+function tofOrigin(x, y, th, s) {
+  const [lx, ly, al] = TOF_MOUNT[s], c = Math.cos(th), sn = Math.sin(th);
+  return [x + lx * c - ly * sn, y + lx * sn + ly * c, th + al * Math.PI / 180];
+}
+function predicted(x, y, th, s) {
+  const [ox, oy, a] = tofOrigin(x, y, th, s);
+  return Math.min(rayMap(ox, oy, a), rayMap(ox, oy, a - SPREAD), rayMap(ox, oy, a + SPREAD));
+}
+
+/* ============================== PHÂN TÍCH DÒNG LOG ============================== */
+const STATE_INFO = {
+  IDLE:    ["CHỜ",            "#4f5b66", "Đặt xe: mũi chạm mép vạch xuất phát. Khi D1+D5 sáng: bấm START rồi bỏ tay ra (D5 nháy 0.4 s, D1 sáng 1 s đo gyro, KHÔNG chạm xe, rồi chạy)."],
+  MANUAL:  ["LÁI TAY",        "#4f5b66", "Công tắc đang ở chế độ lái tay."],
+  RUN_C:   ["TUYẾN CHUNG",    "#2f6fd6", "Đang chạy tuyến chung. Không chạm vào xe."],
+  OBSERVE: ["QUÉT Ở Q",       "#7b4fc4", "Đang quét ở Q."],
+  RUN_B:   ["NHÁNH VỀ ĐÍCH",  "#138a7e", "Đang chạy nhánh về đích. Không chạm vào xe."],
+  REPLAN:    ["LẬP LẠI ĐƯỜNG",  "#c98a00", "Thấy vật chắn đường, đang tính đường né (xe đứng yên một chút)."],
+  PAIR_LOOK: ["NHÌN VẬT Ở P",   "#c98a00", "Đang dừng gần P để nhìn vị trí 4/1 chọn tuyến G, X hoặc Y."],
+  STUCK:     ["STUCK",          "#cf3a32", "Kẹt. Xe tự thử lại sau 1 s (tối đa 3 lần). Hết lượt thì bấm ngắn START hoặc nhấc xe đặt lại."],
+  LIFTED:  ["BỊ NHẤC",        "#e0701f", "Đặt xe vào ô XANH trên bản đồ (đuôi sát vạch vừa qua, mũi theo mũi tên), rồi bấm ngắn START."],
+  FINISH:  ["VỀ ĐÍCH",        "#2e8b47", "Về đích! Bấm ngắn START để về chờ."],
+};
+const RUNNING = s => s !== "IDLE" && s !== "MANUAL" && s !== "FINISH";
+const RE_TEL = /^([A-Z_]+)(\[ODO\])?\s+x=(-?\d+) y=(-?\d+) th=(-?\d+) sd=(-?\d+) wp=(\d+)\/(\d+) ln=(-?\d+) br=(-?\d+)(\??) vat=(\d+) rp=(\d+) tof=\[([^\]]*)\] acc=(\d+) rej=(\d+)(?: isr=(\d+)us)?(?: lo=(\d+))?/;
+const RE_DAT = /^>> DAT XE: x=(-?\d+) y=(-?\d+) huong=(-?\d+)/;
+/* Dòng cảm biến (firmware 26/11): t = ms lượt chạy, v = tốc độ trần mm/s, ir = ADC, vl/vr = mm/s, gz = độ/s x10,
+ * tq = số mẫu mới của từng ToF (tăng dần), ge = số lần đọc gyro lỗi */
+const RE_SEN = /^SEN t=(\d+) run=(\d) v=(-?\d+) ir=\[([^\]]*)\] vl=(-?\d+) vr=(-?\d+) gz=(-?\d+) tq=\[([^\]]*)\] ge=(\d+)/;
+const RE_STAMP = /^(\d\d):(\d\d):(\d\d)\.(\d{3}) /;
+
+function parseLine(s) {
+  let m = RE_TEL.exec(s);
+  if (m) {
+    return { kind: "tel", state: m[1], odo: !!m[2], x: +m[3] / 1000, y: +m[4] / 1000, th: +m[5] / 572.958,
+             sd: +m[6], wp: +m[7], wpn: +m[8], ln: +m[9], br: +m[10], brUnsure: m[11] === "?",
+             vat: +m[12], rp: +m[13], tof: m[14].trim().split(/\s+/).map(Number), acc: +m[15], rej: +m[16],
+             isr: m[17] !== undefined ? +m[17] : null, lo: m[18] !== undefined ? +m[18] : null };
+  }
+  m = RE_SEN.exec(s);
+  if (m) {
+    const nums = x => x.trim().split(/\s+/).map(Number);
+    return { kind: "sen", runMs: +m[1], run: m[2] === "1", v: +m[3], ir: nums(m[4]), vl: +m[5] / 10, vr: +m[6] / 10,
+             gz: +m[7] / 10, tq: nums(m[8]), ge: +m[9] };     /* vl, vr: cm/s; gz: độ/s */
+  }
+  m = RE_DAT.exec(s);
+  if (m) return { kind: "dat", x: +m[1] / 1000, y: +m[2] / 1000, th: +m[3] * Math.PI / 180 };
+  return { kind: "text", text: s };
+}
+
+/* ============================== BỘ DỮ LIỆU THEO THỜI GIAN ==============================
+ * Mọi dòng log được lưu kèm thời điểm t (ms). frames = các dòng STATE (vị trí xe), sen = các dòng SEN.
+ * Mỗi frame giữ ảnh chụp trạng thái tại lúc đó, nên kéo thanh thời gian tới đâu cũng dựng lại được bản đồ + log. */
+const emptyExtra = () => ({ reset: "", mode: "", tofInit: "", dip: "", q: "", route: "" });
+function newDS(name) {
+  return { name, lines: [], frames: [], sen: [],
+           st: { cur: null, resume: null, extra: emptyExtra(), trailStart: 0, rs: null, re: null, lifts: 0, stucks: 0, speedAck: "" } };
+}
+function lineClass(line) { return /!!!|LOI|BOR/.test(line) ? "warn" : (line.startsWith(">>") ? "mark" : ""); }
+
+function ingest(ds, t, text, cls) {
+  const li = ds.lines.length;
+  ds.lines.push({ t, text, cls: cls === undefined ? lineClass(text) : cls });
+  if (cls) return;                                   /* dòng hệ thống / phím đã gửi: chỉ hiện trong terminal */
+  const p = parseLine(text), S = ds.st;
+  if (p.kind === "tel") {
+    const prev = S.cur ? S.cur.state : null;
+    if (prev !== p.state) {
+      if (RUNNING(p.state) && (prev === null || !RUNNING(prev)) && p.state !== "LIFTED") {
+        S.rs = t; S.re = null; S.lifts = 0; S.stucks = 0; S.trailStart = ds.frames.length;
+      }
+      if (!RUNNING(p.state)) { if (S.rs !== null && S.re === null) S.re = t; if (p.state !== "FINISH") S.trailStart = ds.frames.length; }
+      if (p.state === "LIFTED") S.lifts++;
+      if (p.state === "STUCK") S.stucks++;
+      if (prev === "LIFTED") S.resume = null;
+    }
+    p.pred = [0, 1, 2, 3, 4].map(s => predicted(p.x, p.y, p.th, s));
+    S.cur = p;
+    ds.frames.push({ t, cur: p, resume: S.resume, extra: S.extra, li, ts: S.trailStart, rs: S.rs, re: S.re, lifts: S.lifts, stucks: S.stucks });
+  } else if (p.kind === "sen") {
+    p.t = t; p.li = li;
+    ds.sen.push(p);
+  } else if (p.kind === "dat") {
+    S.resume = p;
+  } else if (p.text) {
+    const x = p.text;
+    if (x.startsWith("Reset:")) S.extra = { ...S.extra, reset: x };
+    else if (x.startsWith(">> BAT DAU")) { S.extra = { ...S.extra, mode: x.replace(">> BAT DAU: ", ""), route: "", q: "", grid: [], gridWhy: "" }; S.resume = null; S.trailStart = ds.frames.length; }
+    else if (x.startsWith("ToF mask")) S.extra = { ...S.extra, tofInit: x };
+    else if (x.startsWith("DIP ")) S.extra = { ...S.extra, dip: x };
+    else if (x.startsWith(">> Q:")) S.extra = { ...S.extra, q: x.replace(">> ", "") };
+    else if (x.startsWith(">> TUYEN")) S.extra = { ...S.extra, route: x.replace(">> ", "") };
+    else if (x.startsWith(">> TOC DO")) S.speedAck = x.replace(">> ", "");
+    else if (x.startsWith(">> LUOI")) {                 /* ô có vật (2 cm) firmware in khi STUCK / đổi tuyến */
+      const m = /^>> LUOI (\w+)(?: (\d+)\/\d+)?[^:]*:(.*)$/.exec(x);
+      if (m) {
+        const pts = (m[3].match(/-?\d+,-?\d+/g) || []).map(q => q.split(",").map(v => +v / 100));
+        const first = !m[2] || m[2] === "1";
+        S.extra = { ...S.extra, gridWhy: m[1], grid: first ? pts : [...(S.extra.grid || []), ...pts] };
+      }
+    }
+  }
+}
+
+/* tìm nhanh theo thời gian (mảng đã sắp theo t) */
+function lastBefore(arr, t) {                           /* chỉ số lớn nhất có arr[i].t <= t, -1 nếu không có */
+  let lo = 0, hi = arr.length - 1, r = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (arr[m].t <= t) { r = m; lo = m + 1; } else hi = m - 1; }
+  return r;
+}
+function sliceT(arr, t0, t1) { return arr.slice(lastBefore(arr, t0) + 1, lastBefore(arr, t1) + 1); }
+
+const LIVE = newDS("trực tiếp");
+let ds = LIVE;            /* bộ dữ liệu đang xem (trực tiếp hoặc file log) */
+let viewIdx = null;       /* null = bám theo dòng mới nhất; số = đang kéo xem frame đó */
+const following = () => ds === LIVE && viewIdx === null;
+const viewFrameIdx = () => viewIdx === null ? ds.frames.length - 1 : viewIdx;
+function viewT() {
+  if (following()) return Date.now();
+  const f = ds.frames[viewFrameIdx()];
+  return f ? f.t : 0;
+}
+
+/* trạng thái hiển thị (bản đồ đọc các biến này) */
+let cur = null, trail = [], resume = null, extra = emptyExtra(), curFrame = null;
+function buildTrail(idx) {
+  const f = ds.frames[idx], out = [];
+  if (!f) return out;
+  for (let i = Math.max(f.ts, idx - 6000); i <= idx; i++) {
+    const c = ds.frames[i].cur;
+    if (!RUNNING(c.state) && c.state !== "FINISH") continue;
+    if (c.state === "LIFTED") continue;
+    const last = out[out.length - 1];
+    if (!last || Math.hypot(last[0] - c.x, last[1] - c.y) > 0.003) out.push([c.x, c.y]);
+  }
+  return out;
+}
+
+/* ============================== VẼ BẢN ĐỒ ============================== */
+const cv = document.getElementById("map"), ctx = cv.getContext("2d");
+const VIEW = { x0: -0.06, x1: 1.86, y0: -0.20, y1: 1.26 };
+let sc = 400, W = 0, H = 0;
+function resize() {
+  const wrap = document.getElementById("mapwrap"), dpr = window.devicePixelRatio || 1;
+  const aw = wrap.clientWidth, ah = wrap.clientHeight || 9999;
+  sc = Math.max(100, Math.min(aw / (VIEW.x1 - VIEW.x0), ah / (VIEW.y1 - VIEW.y0)));
+  W = Math.round((VIEW.x1 - VIEW.x0) * sc); H = Math.round((VIEW.y1 - VIEW.y0) * sc);
+  cv.style.width = W + "px"; cv.style.height = H + "px";
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+const X = x => (x - VIEW.x0) * sc, Y = y => (VIEW.y1 - y) * sc;
+function line(a, b, color, w, dash) {
+  ctx.beginPath(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = w;
+  ctx.moveTo(X(a[0]), Y(a[1])); ctx.lineTo(X(b[0]), Y(b[1])); ctx.stroke(); ctx.setLineDash([]);
+}
+function poly(pts, color, w, dash) {
+  ctx.beginPath(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = w;
+  pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.stroke(); ctx.setLineDash([]);
+}
+/* Bo góc: chép CORNER_CUT_M / CORNER_T_MAX_M từ robot_config.h. Chế độ nhanh (mặc định từ 26/11): xe bo mọi góc
+ * < 100 độ, kể cả P và Q (không dừng), trừ đường A*. Chế độ quét (DIP bit2 ON) vẫn dừng ở P, Q và trong ô 4/5. */
+const CORNER_CUT = 0.015, CORNER_T_MAX = 0.10;
+function polyRounded(pts, color, w, dash) {
+  ctx.beginPath(); ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = w;
+  ctx.moveTo(X(pts[0][0]), Y(pts[0][1]));
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], b = pts[i], n = pts[i + 1];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), Ln = Math.hypot(n[0] - b[0], n[1] - b[1]);
+    let phi = Math.abs(Math.atan2(n[1] - b[1], n[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]));
+    if (phi > Math.PI) phi = 2 * Math.PI - phi;
+    const round = phi > 0.05 && phi < 100 * Math.PI / 180;
+    if (!round) { ctx.lineTo(X(b[0]), Y(b[1])); continue; }
+    const t = Math.min(CORNER_CUT / Math.tan(phi / 4), CORNER_T_MAX, 0.4 * Math.min(L, Ln));
+    ctx.arcTo(X(b[0]), Y(b[1]), X(n[0]), Y(n[1]), t / Math.tan(phi / 2) * sc);
+  }
+  const e = pts[pts.length - 1]; ctx.lineTo(X(e[0]), Y(e[1])); ctx.stroke(); ctx.setLineDash([]);
+}
+function box(b, fill, stroke) {
+  if (fill) { ctx.fillStyle = fill; ctx.fillRect(X(b[0]), Y(b[3]), (b[2] - b[0]) * sc, (b[3] - b[1]) * sc); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.strokeRect(X(b[0]), Y(b[3]), (b[2] - b[0]) * sc, (b[3] - b[1]) * sc); }
+}
+function robotShape(x, y, th) {
+  const c = Math.cos(th), s = Math.sin(th);
+  return [[NOSE, HALF_W], [NOSE, -HALF_W], [-TAIL, -HALF_W], [-TAIL, HALF_W]].map(([bx, by]) => [x + bx * c - by * s, y + bx * s + by * c]);
+}
+function drawRobot(x, y, th, fill, stroke) {
+  const pts = robotShape(x, y, th);
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke();
+  const c = Math.cos(th), s = Math.sin(th);
+  ctx.beginPath(); ctx.moveTo(X(x), Y(y)); ctx.lineTo(X(x + 0.07 * c), Y(y + 0.07 * s));
+  ctx.strokeStyle = stroke; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.beginPath(); ctx.arc(X(x), Y(y), 3, 0, 2 * Math.PI); ctx.fillStyle = stroke; ctx.fill();
+}
+function draw() {
+  if (!W) return;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#eef0ea"; ctx.fillRect(X(0), Y(1.2), 1.8 * sc, 1.2 * sc);
+  for (let gx = 0.6; gx < 1.8; gx += 0.6) line([gx, 0], [gx, 1.2], "#dfe2da", 1);
+  line([0, 0.6], [1.8, 0.6], "#dfe2da", 1);
+  /* vùng cấm chữ U */
+  ctx.save(); ctx.beginPath(); ctx.rect(X(0.6), Y(0.6), 0.6 * sc, 0.6 * sc); ctx.clip();
+  ctx.fillStyle = "#f6dcd6"; ctx.fillRect(X(0.6), Y(0.6), 0.6 * sc, 0.6 * sc);
+  ctx.strokeStyle = "#e9b8ad"; ctx.lineWidth = 1;
+  for (let k = -0.6; k < 0.6; k += 0.04) { ctx.beginPath(); ctx.moveTo(X(0.6 + k), Y(0)); ctx.lineTo(X(1.2 + k), Y(0.6)); ctx.stroke(); }
+  ctx.restore();
+  ctx.fillStyle = "#c0453a"; ctx.font = `700 ${Math.max(11, sc * 0.045)}px Segoe UI`; ctx.textAlign = "center";
+  ctx.fillText("CẤM ĐI TẮT", X(0.9), Y(0.3));
+  for (const [a, b] of SECTION_LINES) line(a, b, "#b9a6dc", 1, [4, 4]);
+  const tape = "#1d2125", tw = Math.max(2, sc * 0.012);
+  line([0, 0], [0, 1.2], tape, tw); line([0, 1.2], [1.8, 1.2], tape, tw); line([1.8, 1.2], [1.8, 0], tape, tw);
+  line([0.6, 0], [0.6, 0.6], tape, tw); line([0.6, 0.6], [1.2, 0.6], tape, tw); line([1.2, 0.6], [1.2, 0], tape, tw);
+  line([0, 0], [0.6, 0], "#2e8b47", 3, [8, 5]);
+  for (let k = 0; k < 24; k++) { ctx.fillStyle = k % 2 ? "#1d2125" : "#ffffff"; ctx.fillRect(X(1.2 + k * 0.025), Y(0.012), 0.025 * sc, 0.012 * sc); }
+  ctx.fillStyle = "#4f5b66"; ctx.font = `600 ${Math.max(10, sc * 0.03)}px Segoe UI`;
+  ctx.fillText("XUẤT PHÁT", X(0.3), Y(-0.14)); ctx.fillText("ĐÍCH", X(1.5), Y(-0.14));
+  /* Vật ngẫu nhiên: vị trí thật chỉ biết sau khi khoá xe, nên không vẽ. */
+  STATIC_BOXES.forEach((b, i) => {
+    box(b, "#9ba3a8", "#5d666c");
+    ctx.fillStyle = "#fff"; ctx.font = `600 ${Math.max(8, sc * 0.02)}px Segoe UI`;
+    ctx.fillText("T" + (i + 1), X((b[0] + b[2]) / 2), Y((b[1] + b[3]) / 2) + 4);
+  });
+  polyRounded(ROUTE_COMMON.concat(CORRIDORS[0].p.slice(2)), "#9fb4d8", 2, [6, 4]);   /* tuyến chung nối thẳng G (mặc định) */
+  const curRoute = extra.route ? extra.route.charAt(7) : "";   /* không đặt tên "cur": trùng biến khung telemetry */
+  CORRIDORS.forEach(k => { ctx.globalAlpha = (k.n === curRoute) ? 0.9 : 0.35; polyRounded(k.p, k.c, (k.n === curRoute) ? 3 : 2, [6, 4]); });
+  ctx.globalAlpha = 1;
+  /* Đánh dấu điểm P (ngã rẽ) và Q (cuối tuyến chung) */
+  for (const [lbl, px, py] of [["P", 1.105, 0.745], ["Q", 1.275, 0.625]]) {
+    ctx.fillStyle = "#1d2125"; ctx.beginPath(); ctx.arc(X(px), Y(py), 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.font = `700 ${Math.max(8, sc * 0.02)}px Segoe UI`; ctx.fillText(lbl, X(px) - 8, Y(py) - 5);
+  }
+  if (extra.grid && extra.grid.length) {                /* lưới vật lạ lần in gần nhất (>> LUOI) */
+    ctx.fillStyle = extra.gridWhy === "STUCK" ? "rgba(200,40,40,.75)" : "rgba(230,120,20,.7)";
+    for (const [gx, gy] of extra.grid) ctx.fillRect(X(gx - 0.01), Y(gy + 0.01), 0.02 * sc, 0.02 * sc);
+  }
+  if (trail.length > 1) poly(trail, "#aab0b6", 2);
+  if (resume) {
+    drawRobot(resume.x, resume.y, resume.th, "rgba(46,139,71,.25)", "#2e8b47");
+    ctx.fillStyle = "#2e8b47"; ctx.font = `700 ${Math.max(11, sc * 0.03)}px Segoe UI`;
+    ctx.fillText("ĐẶT XE Ở ĐÂY", X(resume.x), Y(resume.y) - 0.08 * sc);
+  }
+  if (cur) {
+    for (let s = 0; s < 5; s++) {
+      const z = cur.tof[s];
+      if (z === undefined || z <= -999) continue;                      /* -1000 = ToF tắt */
+      const [ox, oy, a] = tofOrigin(cur.x, cur.y, cur.th, s);
+      const far = z >= 8000 || z <= 0;
+      const zm = far ? 1.2 : z / 1000;
+      const sus = !far && zm <= 0.6 && cur.pred[s] - zm >= 0.08;
+      line([ox, oy], [ox + zm * Math.cos(a), oy + zm * Math.sin(a)], far ? "#b9bec3" : (sus ? "#e0701f" : "#2f6fd6"), far ? 1.5 : 2.5, far ? [3, 4] : []);
+      if (!far) { ctx.beginPath(); ctx.arc(X(ox + zm * Math.cos(a)), Y(oy + zm * Math.sin(a)), 3.5, 0, 2 * Math.PI);
+                  ctx.fillStyle = sus ? "#e0701f" : "#2f6fd6"; ctx.fill(); }
+    }
+    const st = STATE_INFO[cur.state];
+    drawRobot(cur.x, cur.y, cur.th, "rgba(47,111,214,.28)", st ? st[1] : "#2f6fd6");
+  }
+}
+new ResizeObserver(resize).observe(document.getElementById("mapwrap"));
+
+/* ============================== BẢNG SỐ LIỆU (tab 1) ============================== */
+const $ = id => document.getElementById(id);
+const TOF_NAMES = ["ToF1 chéo T", "ToF2 hông T", "ToF3 chéo P", "ToF4 giữa", "ToF5 hông P"];
+for (let s = 0; s < 5; s++) $("tofs").insertAdjacentHTML("beforeend", `<div class="stat tof" id="tof${s}"><div class="k">${TOF_NAMES[s]}</div><div class="v">–</div></div>`);
+
+function renderPanel() {
+  if (cur) {
+    const st = STATE_INFO[cur.state] || [cur.state, "#4f5b66", ""];
+    const el = $("state");
+    el.textContent = st[0] + (cur.odo ? " (TEST ODO)" : "");
+    el.style.background = st[1];
+    el.classList.toggle("blink", following() && (cur.state === "LIFTED" || cur.state === "STUCK"));
+    $("hint").textContent = st[2];
+    $("sPos").textContent = `${(cur.x * 100).toFixed(1)}, ${(cur.y * 100).toFixed(1)}`;
+    $("sTh").textContent = (cur.th * 180 / Math.PI).toFixed(1);
+    $("sWp").textContent = `${cur.wp}/${cur.wpn}`;
+    $("sLn").textContent = cur.ln < 0 ? "chưa" : cur.ln;
+    $("sVat").textContent = cur.vat; $("sVat").parentElement.classList.toggle("warn", cur.vat > 0);
+    $("sRp").textContent = cur.rp;
+    $("sBr").textContent = cur.br < 0 ? "–" : cur.br + (cur.brUnsure ? " ?" : "");
+    const tot = cur.acc + cur.rej, pct = tot ? Math.round(100 * cur.rej / tot) : 0;
+    $("sRej").textContent = tot ? pct + "%" : "–"; $("sRej").parentElement.classList.toggle("warn", pct >= 20);
+    $("sIsr").textContent = cur.isr === null ? "–" : cur.isr + "µs" + (cur.lo === null ? "" : ", lỡ " + cur.lo);
+    $("sIsr").parentElement.classList.toggle("warn", (cur.isr !== null && cur.isr >= 900) || (cur.lo !== null && cur.lo > 0));
+    $("sSd").textContent = cur.sd + " mm";
+    for (let s = 0; s < 5; s++) {
+      const z = cur.tof[s], el2 = $("tof" + s), b = el2.querySelector(".v");
+      el2.classList.remove("off", "sus");
+      if (z === undefined) { b.textContent = "–"; continue; }
+      if (z <= -999) { b.textContent = "TẮT"; el2.classList.add("off"); continue; }
+      if (z >= 8000) { b.textContent = "xa"; continue; }
+      b.textContent = (z / 10).toFixed(1) + " cm";
+      if (z / 1000 <= 0.6 && cur.pred[s] - z / 1000 >= 0.08) el2.classList.add("sus");
+    }
+  } else {
+    $("state").textContent = "CHƯA CÓ DỮ LIỆU"; $("state").style.background = "#4f5b66"; $("state").classList.remove("blink");
+  }
+  const lines = [];
+  if (extra.mode) lines.push("Lượt này: " + extra.mode);
+  if (extra.q) lines.push(extra.q);
+  if (extra.route) lines.push(extra.route);
+  if (extra.dip) lines.push(extra.dip);
+  if (extra.tofInit) lines.push(extra.tofInit);
+  if (extra.reset) lines.push(extra.reset);
+  if (resume) lines.push(`Đặt lại tại x=${(resume.x * 100).toFixed(1)} cm, y=${(resume.y * 100).toFixed(1)} cm, hướng ${(resume.th * 180 / Math.PI).toFixed(0)}°`);
+  $("info").textContent = lines.join("\n");
+}
+
+/* ============================== ĐỒNG HỒ ============================== */
+const fmtT = ms => { const s = Math.max(0, ms) / 1000; return String(Math.floor(s / 60)).padStart(2, "0") + ":" + (s % 60).toFixed(1).padStart(4, "0"); };
+const fmtClock = t => { const d = new Date(t); return d.toTimeString().slice(0, 8) + "." + Math.floor(d.getMilliseconds() / 100); };
+function runTimeAt(T) {
+  const i = lastBefore(ds.sen, T);
+  if (i >= 0) {                                        /* giờ của xe (chính xác), nội suy giữa 2 dòng SEN */
+    const s = ds.sen[i], fresh = T - s.t < 3000;
+    return { ms: s.run && fresh ? s.runMs + Math.min(T - s.t, 2000) : s.runMs, on: s.run && fresh, src: "xe" };
+  }
+  if (curFrame && curFrame.rs !== null) return { ms: (curFrame.re ?? T) - curFrame.rs, on: curFrame.re === null, src: "máy tính" };
+  return { ms: 0, on: false, src: "" };
+}
+let sw = { t0: 0, acc: 0, on: false };
+$("swStart").onclick = () => {
+  if (sw.on) { sw.acc += Date.now() - sw.t0; sw.on = false; } else { sw.t0 = Date.now(); sw.on = true; }
+  $("swStart").textContent = sw.on ? "❚❚ Dừng" : "▶ Bắt đầu";
+};
+$("swReset").onclick = () => { sw = { t0: 0, acc: 0, on: false }; $("swStart").textContent = "▶ Bắt đầu"; };
+function renderTimer() {
+  const r = runTimeAt(viewT());
+  $("timer").textContent = fmtT(r.ms);
+  $("timer").classList.toggle("on", r.on);
+  const sub = [];
+  if (r.src) sub.push(r.on ? "đang chạy" : (cur && cur.state === "FINISH" ? "đã về đích" : "đã dừng"));
+  if (r.src && !r.on && cur && cur.state === "FINISH") sub.push(`điểm tốc độ ≈ ${Math.max(0, (240 - r.ms / 1000) / 6).toFixed(1)}`);
+  const lifts = curFrame ? curFrame.lifts : 0, stucks = curFrame ? curFrame.stucks : 0;
+  sub.push(`chỉnh xe: ${lifts} lần` + (lifts ? ` (−${lifts * 10})` : ""));
+  if (stucks) sub.push(`STUCK: ${stucks} lần`);
+  if (r.src === "máy tính") sub.push("(giờ máy tính, firmware cũ)");
+  $("timerSub").textContent = sub.join("\n");
+  $("swVal").textContent = fmtT(sw.acc + (sw.on ? Date.now() - sw.t0 : 0));
+}
+
+/* ============================== TỐC ĐỘ ============================== */
+const vSl = $("vSlider");
+vSl.value = localStorage.getItem("xe_dua_vset") || 20;
+function vShow() { $("vVal").textContent = vSl.value + " cm/s"; localStorage.setItem("xe_dua_vset", vSl.value); renderSpeed(); }
+vSl.oninput = vShow;
+$("vDown").onclick = () => { vSl.value = +vSl.value - 1; vShow(); };
+$("vUp").onclick = () => { vSl.value = +vSl.value + 1; vShow(); };
+const sendSpeed = (cmd) => { LIVE.st.speedAck = ""; sendKey(cmd + String(vSl.value).padStart(2, "0")); };
+$("vSend").onclick = () => sendSpeed("V");
+$("cSend").onclick = () => sendSpeed("C");
+$("nSend").onclick = () => sendSpeed("N");
+function renderSpeed() {
+  const connected = $("conn").className === "ok";
+  const lc = LIVE.st.cur, canChange = !lc || !RUNNING(lc.state);
+  for (const id of ["vSend", "cSend", "nSend"]) $(id).disabled = !connected || !canChange;
+  const ls = LIVE.sen[LIVE.sen.length - 1], carV = ls ? ls.v / 10 : null;
+  const msg = [];
+  if (!connected) msg.push("Chưa kết nối.");
+  else if (!canChange) msg.push("Xe đang chạy: chưa đổi được.");
+  msg.push(carV === null ? "Xe đang dùng: chưa rõ (chưa có dòng SEN)." : `Xe đang dùng: ${carV.toFixed(0)} cm/s${Date.now() - ls.t > 3000 ? " (số cũ)" : ""}.`);
+  if (carV !== null && carV !== +vSl.value) msg.push("Chưa gửi giá trị đang chọn.");
+  if (LIVE.st.speedAck) msg.push("Xe trả lời: " + LIVE.st.speedAck);
+  if (+vSl.value > 20) msg.push("> 20 cm/s chưa thử trên xe thật.");
+  msg.push("Reset xe → về 20.");
+  $("vNote").textContent = msg.join(" ");
+  $("vNote").className = +vSl.value > 20 ? "warn" : "";
+}
+
+/* ============================== TERMINAL ============================== */
+const term = $("term");
+const MAX_TERM = 1500;
+function stamp(t) { const d = new Date(t === undefined ? Date.now() : t); return d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0"); }
+function termLine(l, hl) {
+  const div = document.createElement("div");
+  div.className = (l.cls || "") + (hl ? " cur" : "");
+  div.textContent = l.text;
+  return div;
+}
+function termAppend(l) {
+  const atBottom = term.scrollTop + term.clientHeight >= term.scrollHeight - 30;
+  term.appendChild(termLine(l));
+  while (term.childNodes.length > MAX_TERM) term.removeChild(term.firstChild);
+  if (atBottom) term.scrollTop = term.scrollHeight;
+}
+let termMode = "live", termIdx = -1, termCleared = 0;
+function termShowTail() {                              /* về trực tiếp: hiện lại 1500 dòng cuối */
+  term.textContent = "";
+  const frag = document.createDocumentFragment();
+  for (let i = Math.max(termCleared, LIVE.lines.length - MAX_TERM); i < LIVE.lines.length; i++) frag.appendChild(termLine(LIVE.lines[i]));
+  term.appendChild(frag); term.scrollTop = term.scrollHeight;
+}
+function termShowAt(li) {                              /* đang kéo: hiện log quanh dòng li, tô sáng dòng đó */
+  term.textContent = "";
+  const frag = document.createDocumentFragment();
+  let hl = null;
+  for (let i = Math.max(0, li - 250); i < Math.min(ds.lines.length, li + 40); i++) {
+    const l = ds.lines[i];
+    const div = termLine({ ...l, text: stamp(l.t).slice(0, 10) + "  " + l.text }, i === li);
+    if (i === li) hl = div;
+    frag.appendChild(div);
+  }
+  term.appendChild(frag);
+  if (hl) term.scrollTop = hl.offsetTop - term.clientHeight / 2;
+}
+function renderTerm() {
+  if (following()) {
+    if (termMode !== "live") { termMode = "live"; termShowTail(); }
+    return;
+  }
+  const f = ds.frames[viewFrameIdx()], li = f ? f.li : ds.lines.length - 1;
+  if (termMode !== "view" || termIdx !== li) { termMode = "view"; termIdx = li; termShowAt(li); }
+}
+function sys(msg, cls) {
+  const l = { t: Date.now(), text: "[" + msg + "]", cls: cls || "sys" };
+  ingest(LIVE, l.t, l.text, l.cls);
+  if (following()) termAppend(l);
+}
+
+/* ============================== THANH THỜI GIAN ============================== */
+const seek = $("seek"), strip = $("tlStrip");
+let stripN = -1, stripW = 0, stripT = 0;
+function renderTimeline() {
+  const n = ds.frames.length, idx = viewFrameIdx();
+  seek.max = Math.max(0, n - 1);
+  seek.value = Math.max(0, idx);
+  $("btnLive").classList.toggle("on", following());
+  const f = ds.frames[idx];
+  if (f) {
+    const r = runTimeAt(f.t);
+    $("tlInfo").textContent = `${fmtClock(f.t)}  ·  ${STATE_INFO[f.cur.state] ? STATE_INFO[f.cur.state][0] : f.cur.state}\n` +
+      (r.src ? `lượt ${fmtT(r.ms)}  ·  ` : "") + `${idx + 1}/${n}`;
+  } else $("tlInfo").textContent = "chưa có dữ liệu";
+  $("viewing").textContent = ds !== LIVE ? `Đang xem file: ${ds.name}. Bấm “● Trực tiếp” để về dữ liệu từ xe.`
+    : (viewIdx !== null ? "Đang xem lại (xe vẫn gửi dữ liệu, được lưu tiếp). Bấm “● Trực tiếp” để theo xe." : "");
+  /* dải màu trạng thái, vẽ lại tối đa 2 lần/giây */
+  const w = strip.clientWidth;
+  if (w && (stripW !== w || (stripN !== n && Date.now() - stripT > 500))) {
+    stripW = w; stripN = n; stripT = Date.now();
+    const dpr = window.devicePixelRatio || 1;
+    strip.width = Math.round(w * dpr); strip.height = Math.round(8 * dpr);
+    const g = strip.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, 8);
+    if (n) for (let px = 0; px < w; px++) {
+      const fr = ds.frames[Math.min(n - 1, Math.floor(px / w * n))];
+      const si = STATE_INFO[fr.cur.state]; g.fillStyle = si ? si[1] : "#9aa0a6";
+      if (fr.cur.state === "IDLE" || fr.cur.state === "MANUAL") g.fillStyle = "#d5d8d2";
+      g.fillRect(px, 0, 1, 8);
+    }
+  }
+}
+seek.oninput = () => {
+  if (playing) togglePlay();
+  const v = +seek.value;
+  viewIdx = (ds === LIVE && v >= ds.frames.length - 1) ? null : v;
+  scheduleRender();
+};
+function goLive() {
+  if (playing) togglePlay();
+  ds = LIVE; viewIdx = null; stripN = -1;
+  scheduleRender();
+}
+$("btnLive").onclick = goLive;
+let playing = false, playTimer = null, playT = 0;
+function togglePlay() {
+  playing = !playing;
+  $("btnPlay").textContent = playing ? "❚❚" : "▶";
+  clearInterval(playTimer);
+  if (!playing) return;
+  if (!ds.frames.length) { playing = false; $("btnPlay").textContent = "▶"; return; }
+  if (viewIdx === null || viewIdx >= ds.frames.length - 1) {     /* đang ở cuối: phát lại từ đầu lượt gần nhất */
+    const last = ds.frames[ds.frames.length - 1];
+    viewIdx = Math.max(0, last.ts - 20);
+  }
+  playT = ds.frames[viewIdx].t;
+  playTimer = setInterval(() => {
+    playT += 50 * +$("speed").value;
+    while (viewIdx < ds.frames.length - 1 && ds.frames[viewIdx + 1].t <= playT) viewIdx++;
+    if (viewIdx >= ds.frames.length - 1) { togglePlay(); if (ds === LIVE) viewIdx = null; }
+    scheduleRender();
+  }, 50);
+}
+$("btnPlay").onclick = togglePlay;
+$("speed").onchange = () => {};
+
+/* ============================== TÌNH TRẠNG CẢM BIẾN (tab 2) ============================== */
+const median = a => { if (!a.length) return NaN; const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
+const encRate = h => (h.vr - h.vl) / 100 / WHEEL_BASE * 180 / Math.PI;     /* °/s theo encoder */
+function healthRows(T) {
+  const rows = [], add = (lv, name, why) => rows.push([lv, name, why]);
+  const S = sliceT(ds.sen, T - 10000, T), F = sliceT(ds.frames, T - 10000, T);
+  /* Bluetooth */
+  if (!following()) add("none", "Bluetooth", "đang xem lại");
+  else if ($("conn").className !== "ok") add("bad", "Bluetooth", "chưa kết nối");
+  else if (Date.now() - lastRx > 3000) add("bad", "Bluetooth", `${((Date.now() - lastRx) / 1000).toFixed(0)} s không có dữ liệu`);
+  else if (F.length && !S.length) add("warn", "Bluetooth", "có STATE nhưng không có SEN: nạp firmware mới");
+  else add("good", "Bluetooth", `${F.length + S.length} dòng / 10 s`);
+  /* Gyro */
+  if (S.length < 2) add("none", "Gyro", "chưa đủ mẫu");
+  else {
+    const dErr = S[S.length - 1].ge - S[0].ge;
+    const still = S.filter(h => Math.abs(h.vl) < 0.5 && Math.abs(h.vr) < 0.5);
+    const turning = S.filter(h => Math.abs(encRate(h)) > 20);
+    const ratio = median(turning.map(h => h.gz / encRate(h)));
+    const drift = still.length >= 3 ? median(still.map(h => Math.abs(h.gz))) : NaN;
+    if (dErr > 0) add("bad", "Gyro", `đọc lỗi ${dErr} lần (I2C?)`);
+    else if (turning.length >= 3 && (ratio < 0.8 || ratio > 1.25)) add("warn", "Gyro", `gyro/encoder = ${ratio.toFixed(2)} khi quay (trượt bánh hoặc sai GYRO_SCALE)`);
+    else if (drift > 1.0) add("warn", "Gyro", `đứng yên mà báo ${drift.toFixed(1)} °/s (bias trôi)`);
+    else add("good", "Gyro", [turning.length >= 3 ? `khớp encoder (tỉ lệ ${ratio.toFixed(2)})` : "", isNaN(drift) ? "" : `đứng yên ${drift.toFixed(2)} °/s`].filter(Boolean).join(", ") || "không lỗi đọc");
+  }
+  /* Encoder */
+  if (S.length < 2) add("none", "Encoder", "chưa đủ mẫu");
+  else {
+    const oneDead = S.filter(h => (Math.abs(h.vl) < 0.3) !== (Math.abs(h.vr) < 0.3) && Math.max(Math.abs(h.vl), Math.abs(h.vr)) > 6 && Math.abs(h.gz) < 15);
+    const recentRun = F.filter(f => T - f.t < 2500 && (f.cur.state === "RUN_C" || f.cur.state === "RUN_B"));
+    const recentS = S.filter(h => T - h.t < 2500);
+    if (oneDead.length >= 3) add("bad", "Encoder", "một bánh báo 0 trong khi xe không quay: dây encoder?");
+    else if (recentRun.length >= 10 && recentS.length >= 3 && recentS.every(h => Math.abs(h.vl) < 0.5 && Math.abs(h.vr) < 0.5))
+      add("warn", "Encoder", "đang chạy mà 2 bánh đứng yên 2 s (kẹt? hết pin?)");
+    else add("good", "Encoder", `trái ${S[S.length - 1].vl.toFixed(1)}, phải ${S[S.length - 1].vr.toFixed(1)} cm/s`);
+  }
+  /* ToF */
+  for (let s = 0; s < 5; s++) {
+    const name = TOF_NAMES[s];
+    const last = F.length ? F[F.length - 1].cur.tof[s] : undefined;
+    if (last !== undefined && last <= -999) { add("none", name, "tắt (TOF_USE_MASK)"); continue; }
+    let hz = NaN;
+    if (S.length >= 2) { const a = S[0], b = S[S.length - 1]; if (b.t > a.t) hz = (b.tq[s] - a.tq[s]) * 1000 / (b.t - a.t); }
+    const near = F.filter(f => { const z = f.cur.tof[s]; return z > 0 && z < 8000 && z / 1000 <= 0.8; });
+    const match = near.filter(f => Math.abs(f.cur.tof[s] / 1000 - f.cur.pred[s]) < 0.08).length;
+    const pct = near.length ? Math.round(100 * match / near.length) : NaN;
+    const hzTxt = isNaN(hz) ? "" : `${hz.toFixed(0)} Hz, `;
+    if (!isNaN(hz) && hz < 3) add("bad", name, `không cập nhật (${hz.toFixed(1)} Hz): I2C / XSHUT?`);
+    else if (near.length < 5) add("none", name, hzTxt + "ít số đo trong 80 cm để so bản đồ");
+    else if (pct < 60) add("warn", name, `${hzTxt}chỉ ${pct}% khớp bản đồ (vật, vật ảo, hoặc vị trí sai)`);
+    else add("good", name, `${hzTxt}${pct}% khớp bản đồ ±8 cm`);
+  }
+  /* IR */
+  if (!S.length) add("none", "IR", "chưa đủ mẫu");
+  else {
+    const ir = S[S.length - 1].ir;
+    const floor = S.filter(h => h.ir.every(x => x < IR_TAPE)).flatMap(h => h.ir);
+    const margin = floor.length ? IR_TAPE - Math.max(...floor) : NaN;
+    if (ir.every(x => x > IR_LIFT)) add("warn", "IR", "cả 4 cao: xe đang bị nhấc");
+    else if (!isNaN(margin) && margin < 50) add("warn", "IR", `sàn chỉ cách ngưỡng băng ${margin} (nên ≥ 100)`);
+    else add("good", "IR", isNaN(margin) ? `đang thấy băng: ${ir.join(" ")}` : `sàn cách ngưỡng băng ${margin}`);
+  }
+  /* Ngắt + định vị */
+  if (cur && cur.lo !== null) {
+    if (cur.lo > 0) add("warn", "Ngắt 1 kHz", `lỡ ${cur.lo} nhịp (lâu nhất ${cur.isr} µs): bật -O2`);
+    else add("good", "Ngắt 1 kHz", `không lỡ nhịp, lâu nhất ${cur.isr} µs`);
+  }
+  if (cur) {
+    const tot = cur.acc + cur.rej, pct = tot ? Math.round(100 * cur.rej / tot) : 0;
+    add(!tot ? "none" : pct >= 20 ? "warn" : "good", "Định vị", tot ? `EKF loại ${pct}% số đo ToF (từ lúc bật)` : "chưa có số ToF");
+  }
+  return rows;
+}
+const LV_TXT = { good: "Tốt", warn: "Xem lại", bad: "Lỗi", none: "Chưa rõ" };
+const escH = x => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function renderHealth(T) {
+  /* mỗi cảm biến 1 thẻ nhỏ (rê chuột xem lý do); chỉ mục Lỗi / Xem lại mới ghi lý do bên dưới */
+  const rows = healthRows(T);
+  $("health").innerHTML = rows.map(([lv, n, why]) => `<span class="chip s-${lv}" title="${escH(LV_TXT[lv] + ": " + why)}">${escH(n)}</span>`).join("");
+  const bad = rows.filter(r => r[0] === "bad" || r[0] === "warn");
+  $("healthWhy").innerHTML = bad.length
+    ? bad.map(([lv, n, why]) => `<div><span class="badge s-${lv}">${LV_TXT[lv]}</span> <b>${escH(n)}</b><span class="why">${escH(why)}</span></div>`).join("")
+    : `<span class="k2">${rows.some(r => r[0] === "good") ? "Không có gì cần xem lại." : "Chưa đủ dữ liệu."} Rê chuột lên từng thẻ để xem chi tiết.</span>`;
+}
+
+/* ============================== BIỂU ĐỒ (canvas, không cần thư viện) ============================== */
+const WIN = 30000;
+const C_BLUE = "#2a78d6", C_ORANGE = "#eb6834", C_AQUA = "#1baf7a", C_YELLOW = "#eda100", C_REF = "#7d848b";
+const charts = [];
+let chartT1 = 0;
+function makeChart(parent, title, sub, series, opts) {
+  const el = document.createElement("div"); el.className = "chart";
+  el.innerHTML = `<div class="t">${title}</div><div class="sub">${sub}</div>` +
+    (series.length > 1 && !opts.noLegend ? `<div class="lg">${series.map(s => `<span><i class="${s.dash ? "dash" : ""}" style="border-color:${s.color}"></i>${s.name}</span>`).join("")}</div>` : "") +
+    `<canvas></canvas>`;
+  parent.appendChild(el);
+  const ch = { el, cv: el.querySelector("canvas"), series, opts, hx: null };
+  ch.cv.addEventListener("mousemove", e => { ch.hx = e.offsetX; drawChart(ch); });
+  ch.cv.addEventListener("mouseleave", () => { ch.hx = null; drawChart(ch); });
+  charts.push(ch);
+  return ch;
+}
+function drawChart(ch) {
+  const cv2 = ch.cv, dpr = window.devicePixelRatio || 1, w = cv2.clientWidth, h = cv2.clientHeight;
+  if (!w) return;
+  if (cv2.width !== Math.round(w * dpr) || cv2.height !== Math.round(h * dpr)) { cv2.width = Math.round(w * dpr); cv2.height = Math.round(h * dpr); }
+  const g = cv2.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const L = 40, R = 8, Tp = 8, B = 18, pw = w - L - R, ph = h - Tp - B;
+  const t1 = chartT1, t0 = t1 - WIN;
+  const data = ch.series.map(s => s.get(t0, t1));          /* mỗi series: [{t, v}] (v = null -> ngắt nét) */
+  const refs = ch.opts.refs || [];
+  let lo = ch.opts.yMin, hi = ch.opts.yMax;
+  if (lo === undefined || hi === undefined) {
+    const vals = data.flat().map(p => p.v).filter(v => v !== null && isFinite(v)).concat(refs.map(r => r.v));
+    let a = vals.length ? Math.min(...vals) : 0, b = vals.length ? Math.max(...vals) : 1;
+    if (ch.opts.minSpan && b - a < ch.opts.minSpan) { const m = (a + b) / 2; a = m - ch.opts.minSpan / 2; b = m + ch.opts.minSpan / 2; }
+    const pad = (b - a) * 0.08 || 1;
+    if (lo === undefined) lo = a - pad;
+    if (hi === undefined) hi = b + pad;
+  }
+  const xs = t => L + (t - t0) / WIN * pw, ys = v => Tp + (hi - v) / (hi - lo) * ph;
+  g.font = "11px Segoe UI"; g.fillStyle = "#6b7178"; g.strokeStyle = "#e8eae5"; g.lineWidth = 1;
+  g.textAlign = "right"; g.textBaseline = "middle";
+  const nT = ch.opts.ticks || 3;
+  for (let k = 0; k <= nT; k++) {
+    const v = lo + (hi - lo) * k / nT, y = Math.round(ys(v)) + 0.5;
+    g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke();
+    g.fillText(Math.abs(hi - lo) >= 30 ? v.toFixed(0) : v.toFixed(1), L - 4, y);
+  }
+  g.textBaseline = "top";
+  for (let s = 0; s <= 30; s += (pw < 220 ? 30 : 10)) { g.textAlign = s === 0 ? "right" : (s === 30 ? "left" : "center"); g.fillText(s ? `−${s} s` : "lúc xem", L + pw - s / 30 * pw, Tp + ph + 3); }
+  for (const r of refs) {
+    if (r.v < lo || r.v > hi) continue;
+    const y = Math.round(ys(r.v)) + 0.5;
+    g.setLineDash([4, 4]); g.strokeStyle = C_REF; g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.setLineDash([]);
+    if (r.label) { g.textAlign = "left"; g.textBaseline = "bottom"; g.fillStyle = "#52514e"; g.fillText(r.label, L + 4, y - 1); }
+  }
+  g.save(); g.beginPath(); g.rect(L, Tp, pw, ph); g.clip();
+  ch.series.forEach((s, i) => {
+    g.strokeStyle = s.color; g.lineWidth = 2; g.lineJoin = "round"; g.setLineDash(s.dash ? [5, 4] : []);
+    g.beginPath(); let pen = false;
+    for (const p of data[i]) {
+      if (p.v === null || !isFinite(p.v)) { pen = false; continue; }
+      const x = xs(p.t), y = ys(Math.max(lo, Math.min(hi, p.v)));
+      if (pen) g.lineTo(x, y); else { g.moveTo(x, y); pen = true; }
+    }
+    g.stroke(); g.setLineDash([]);
+  });
+  g.restore();
+  if (!data.some(d => d.length)) {
+    g.fillStyle = "#9aa0a6"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(ch.opts.needSen && !ds.sen.length ? "Chưa có dòng SEN (cần firmware mới)" : "Không có dữ liệu trong 30 s này", L + pw / 2, Tp + ph / 2);
+    return;
+  }
+  if (ch.hx !== null && ch.hx >= L && ch.hx <= L + pw) {
+    const th = t0 + (ch.hx - L) / pw * WIN;
+    g.strokeStyle = "#9aa0a6"; g.lineWidth = 1; g.beginPath(); g.moveTo(Math.round(ch.hx) + 0.5, Tp); g.lineTo(Math.round(ch.hx) + 0.5, Tp + ph); g.stroke();
+    const lines = [`−${((t1 - th) / 1000).toFixed(1)} s`];
+    ch.series.forEach((s, i) => {
+      let best = null;
+      for (const p of data[i]) if (!best || Math.abs(p.t - th) < Math.abs(best.t - th)) best = p;
+      if (!best || Math.abs(best.t - th) > 1500) return;
+      lines.push([s, best.v === null ? (s.nullTxt || "–") : best.v.toFixed(ch.opts.dec ?? 1) + (ch.opts.unit || "")]);
+      if (best.v !== null) { g.beginPath(); g.arc(xs(best.t), ys(Math.max(lo, Math.min(hi, best.v))), 4, 0, 2 * Math.PI); g.fillStyle = s.color; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke(); }
+    });
+    g.font = "12px Segoe UI";
+    const bw = Math.max(...lines.map(l => g.measureText(typeof l === "string" ? l : l[0].name + ": " + l[1]).width)) + 26, bh = lines.length * 16 + 6;
+    let bx = ch.hx + 10; if (bx + bw > w - 2) bx = ch.hx - 10 - bw;
+    g.fillStyle = "rgba(255,255,255,.95)"; g.strokeStyle = "#d9dcd6"; g.fillRect(bx, Tp + 2, bw, bh); g.strokeRect(bx + .5, Tp + 2.5, bw, bh);
+    g.textAlign = "left"; g.textBaseline = "top";
+    lines.forEach((l, k) => {
+      const y = Tp + 6 + k * 16;
+      if (typeof l === "string") { g.fillStyle = "#6b7178"; g.fillText(l, bx + 6, y); return; }
+      g.fillStyle = l[0].color; g.fillRect(bx + 6, y + 5, 10, 3);
+      g.fillStyle = "#1d2125"; g.fillText(l[0].name + ": " + l[1], bx + 20, y);
+    });
+  }
+}
+const fromSen = f => (t0, t1) => sliceT(ds.sen, t0, t1).map(h => ({ t: h.t, v: f(h) }));
+makeChart($("chartgrid"), "Tốc độ bánh (cm/s)", "Đi thẳng: 2 đường gần nhau. Đứt = tốc độ đặt.", [
+  { name: "trái", color: C_BLUE, get: fromSen(h => h.vl) },
+  { name: "phải", color: C_ORANGE, get: fromSen(h => h.vr) },
+  { name: "tốc độ đặt", color: C_REF, dash: true, get: fromSen(h => h.v / 10) }], { minSpan: 10, needSen: true });
+makeChart($("chartgrid"), "Tốc độ quay (°/s): gyro so với encoder", "Phải trùng nhau. Lệch khi quay = trượt bánh / gyro sai.", [
+  { name: "gyro", color: C_BLUE, get: fromSen(h => h.gz) },
+  { name: "encoder", color: C_ORANGE, dash: true, get: fromSen(encRate) }],
+  { minSpan: 20, refs: [{ v: 0 }], unit: " °/s", needSen: true });
+makeChart($("chartgrid"), "IR (ADC, cao = đen)", "Trên sàn: cả 4 dưới ngưỡng băng, càng xa càng chắc.", [
+  { name: "IR0 sau-P", color: C_BLUE, get: fromSen(h => h.ir[0]) },
+  { name: "IR1 trước-P", color: C_ORANGE, get: fromSen(h => h.ir[1]) },
+  { name: "IR2 sau-T", color: C_AQUA, get: fromSen(h => h.ir[2]) },
+  { name: "IR3 trước-T", color: C_YELLOW, get: fromSen(h => h.ir[3]) }],
+  { minSpan: 300, dec: 0, refs: [{ v: IR_TAPE, label: `ngưỡng băng ${IR_TAPE}` }, { v: IR_LIFT, label: `ngưỡng nhấc ${IR_LIFT}` }], needSen: true });
+for (let s = 0; s < 5; s++) {
+  makeChart($("tofgrid"), TOF_NAMES[s] + " (cm)", "", [
+    { name: "đo", color: C_BLUE, nullTxt: "ngoài tầm / tắt", get: (t0, t1) => sliceT(ds.frames, t0, t1).map(f => {
+        const z = f.cur.tof[s]; return { t: f.t, v: (z === undefined || z <= -999 || z >= 8000 || z <= 0) ? null : z / 10 }; }) },
+    { name: "bản đồ", color: C_REF, dash: true, nullTxt: "> 80 cm", get: (t0, t1) => sliceT(ds.frames, t0, t1).map(f =>
+        ({ t: f.t, v: (f.cur.tof[s] > -999 && f.cur.pred[s] <= 0.8) ? f.cur.pred[s] * 100 : null })) }],
+    { yMin: 0, yMax: 80, ticks: 4, unit: " cm", noLegend: true });
+}
+function renderCharts(T) {
+  chartT1 = T;
+  for (let s = 0; s < 5; s++) {
+    const F = sliceT(ds.frames, T - 10000, T);
+    const off = F.length && F[F.length - 1].cur.tof[s] <= -999;
+    const v = F.filter(f => { const z = f.cur.tof[s]; return z > 0 && z < 8000 && z / 1000 <= 0.8; });
+    const m = v.filter(f => Math.abs(f.cur.tof[s] / 1000 - f.cur.pred[s]) < 0.08).length;
+    charts[3 + s].el.querySelector(".sub").textContent = off ? "đang tắt" : v.length ? `${Math.round(100 * m / v.length)}% khớp bản đồ (10 s)` : "";
+  }
+  charts.forEach(drawChart);
+}
+
+/* ============================== TAB ============================== */
+let activeTab = "run";
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  activeTab = b.dataset.tab;
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("active", x === b));
+  $("tab-run").hidden = activeTab !== "run";
+  $("tab-sen").hidden = activeTab !== "sen";
+  if (activeTab === "run") termMode = "";              /* vẽ lại terminal cho đúng chỗ */
+  render();
+});
+
+/* ============================== VẼ TẤT CẢ ============================== */
+function render() {
+  const idx = viewFrameIdx();
+  curFrame = ds.frames[idx] || null;
+  if (curFrame) { cur = curFrame.cur; resume = curFrame.resume; extra = curFrame.extra; trail = buildTrail(idx); }
+  else { cur = null; resume = null; extra = emptyExtra(); trail = []; }
+  renderPanel(); draw(); renderTimeline(); renderSpeed();
+  const T = viewT();
+  if (activeTab === "run") { renderTimer(); renderTerm(); }
+  else { renderHealth(T); renderCharts(T); }
+}
+let renderPending = false;
+function scheduleRender() { if (!renderPending) { renderPending = true; requestAnimationFrame(() => { renderPending = false; render(); }); } }
+setInterval(() => { if (following() || activeTab === "run") scheduleRender(); }, 200);   /* đồng hồ chạy, biểu đồ trôi */
+window.addEventListener("resize", () => { stripW = 0; scheduleRender(); });
+
+function onLine(line) {
+  const t = Date.now();
+  ingest(LIVE, t, line);
+  if (following()) termAppend(LIVE.lines[LIVE.lines.length - 1]);
+  if (ds === LIVE) scheduleRender();
+}
+
+/* ============================== WEB SERIAL ============================== */
+const BAUD = 9600;
+let port = null, reader = null, wantOpen = false, opening = false, retryTimer = null, lastRx = 0, rxBuf = "";
+const hasSerial = "serial" in navigator;
+if (!hasSerial) $("nosupport").style.display = "block";
+
+function setConn(state, text) {
+  const el = $("conn"); el.className = state; $("connText").textContent = text;
+  $("btnReconnect").disabled = !hasSerial || !port;
+  $("btnDisconnect").disabled = !hasSerial || !wantOpen;
+  $("btnConnect").disabled = !hasSerial || (wantOpen && state === "ok");
+  $("btnPick").disabled = !hasSerial;
+}
+async function rememberedPort() {
+  const ports = await navigator.serial.getPorts();
+  if (!ports.length) return null;
+  const idx = +(localStorage.getItem("xe_dua_port_idx") || 0);
+  return ports[Math.min(idx, ports.length - 1)];
+}
+async function rememberPort(p) {
+  const ports = await navigator.serial.getPorts();
+  const idx = ports.indexOf(p);
+  if (idx >= 0) localStorage.setItem("xe_dua_port_idx", String(idx));
+}
+async function connect(forcePick) {
+  if (!hasSerial) return;
+  try {
+    let p = forcePick ? null : (port || await rememberedPort());
+    if (!p) {
+      sys("Chọn cổng “Standard Serial over Bluetooth link” (cổng có số nhỏ hơn thường là cổng đúng)");
+      p = await navigator.serial.requestPort();
+    }
+    if (port && port !== p) await closePort();
+    port = p;
+    await rememberPort(p);
+    wantOpen = true;
+    await openPort();
+  } catch (e) {
+    if (e && e.name === "NotFoundError") sys("Chưa chọn cổng nào");
+    else sys("Lỗi: " + (e && e.message ? e.message : e), "warn");
+    setConn("err", "Chưa kết nối");
+  }
+}
+async function openPort() {
+  if (!port || opening) return;
+  opening = true;
+  clearTimeout(retryTimer);
+  setConn("busy", "Đang kết nối…");
+  try {
+    await port.open({ baudRate: BAUD, bufferSize: 4096 });
+    lastRx = Date.now();
+    sys("Đã kết nối " + BAUD + " baud");
+    setConn("ok", "Đã kết nối");
+    opening = false;
+    readLoop();
+  } catch (e) {
+    opening = false;
+    const msg = e && e.message ? e.message : String(e);
+    if (/already open/i.test(msg)) { setConn("ok", "Đã kết nối"); return; }
+    sys("Không mở được cổng: " + msg + (/Failed to open/i.test(msg) ? " (xe tắt? PuTTY/bt_term đang giữ cổng?)" : ""), "warn");
+    scheduleRetry();
+  }
+}
+async function readLoop() {
+  const decoder = new TextDecoder();
+  try {
+    while (port && port.readable && wantOpen) {
+      reader = port.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          lastRx = Date.now();
+          rxBuf += decoder.decode(value, { stream: true });
+          let i;
+          while ((i = rxBuf.indexOf("\n")) >= 0) {
+            const ln = rxBuf.slice(0, i).replace(/\r/g, "");
+            rxBuf = rxBuf.slice(i + 1);
+            if (ln.length) onLine(ln);
+          }
+        }
+      } finally {
+        try { reader.releaseLock(); } catch (_) {}
+        reader = null;
+      }
+    }
+  } catch (e) {
+    sys("Mất kết nối: " + (e && e.message ? e.message : e), "warn");
+  }
+  if (wantOpen) { await closePort(); setConn("err", "Mất kết nối"); scheduleRetry(); }
+}
+async function closePort() {
+  try { if (reader) await reader.cancel(); } catch (_) {}
+  try { if (port) await port.close(); } catch (_) {}
+}
+function scheduleRetry() {
+  clearTimeout(retryTimer);
+  if (!wantOpen || !$("auto").checked) { setConn("err", "Mất kết nối – bấm “Kết nối lại”"); return; }
+  setConn("busy", "Tự nối lại sau 2 s…");
+  retryTimer = setTimeout(openPort, 2000);
+}
+async function reconnectNow() {
+  if (!port) { await connect(false); return; }
+  sys("Kết nối lại…");
+  wantOpen = false;
+  clearTimeout(retryTimer);
+  await closePort();
+  await new Promise(r => setTimeout(r, 300));
+  wantOpen = true;
+  await openPort();
+}
+async function disconnect() {
+  wantOpen = false;
+  clearTimeout(retryTimer);
+  await closePort();
+  sys("Đã ngắt");
+  setConn("", "Chưa kết nối");
+}
+async function send(text) {
+  if (!port || !port.writable) { sys("Chưa kết nối, không gửi được", "warn"); return; }
+  const w = port.writable.getWriter();
+  try { await w.write(new TextEncoder().encode(text)); }
+  catch (e) { sys("Gửi lỗi: " + (e && e.message ? e.message : e), "warn"); }
+  finally { w.releaseLock(); }
+}
+function sendKey(k) {
+  send(k);
+  const l = { t: Date.now(), text: "> " + (k === "\r" ? "↵" : k), cls: "sent" };
+  ingest(LIVE, l.t, l.text, l.cls);
+  if (following()) termAppend(l);
+}
+/* Cảnh báo im lặng: đang kết nối mà > 3 s không nhận gì */
+setInterval(() => {
+  if (!wantOpen || !port || opening) return;
+  if ($("conn").className === "ok" && Date.now() - lastRx > 3000)
+    $("connText").textContent = "Đã kết nối – 3 s không có dữ liệu (telemetry tắt? gõ T, hoặc bấm “Kết nối lại”)";
+  else if ($("conn").className === "ok") $("connText").textContent = "Đã kết nối";
+}, 1000);
+if (hasSerial) {
+  navigator.serial.addEventListener("disconnect", ev => {
+    if (ev.target === port) { sys("Windows báo cổng bị ngắt", "warn"); if (wantOpen) scheduleRetry(); }
+  });
+  rememberedPort().then(p => { if (p) { port = p; wantOpen = true; openPort(); } else setConn("", "Chưa kết nối"); });
+}
+
+/* ============================== MỞ LOG ĐỂ XEM LẠI ============================== */
+function loadLogText(text, name) {
+  const F = newDS(name || "log dán vào");
+  let day = new Date(2000, 0, 1).getTime(), prevMs = -1, k = 0;   /* mốc nửa đêm giờ máy: hiện lại đúng HH:MM:SS của log */
+  for (const raw of text.split(/\r?\n/)) {
+    if (!raw.trim()) continue;
+    const m = RE_STAMP.exec(raw);
+    let t, body = raw;
+    if (m) {
+      let ms = ((+m[1] * 60 + +m[2]) * 60 + +m[3]) * 1000 + +m[4];
+      if (prevMs >= 0 && ms < prevMs - 3600000) day += 86400000;     /* qua nửa đêm */
+      prevMs = ms; t = ms + day; body = raw.slice(m[0].length);
+    } else t = (prevMs >= 0 ? prevMs : 0) + day + (k++) * 100;       /* log không có giờ: coi 100 ms mỗi dòng */
+    if (body.startsWith("# ")) { ingest(F, t, "[" + body.slice(2) + "]", "sys"); continue; }
+    ingest(F, t, body.trim());
+  }
+  if (!F.frames.length) { sys("Không tìm thấy dòng telemetry nào trong log", "warn"); return; }
+  if (playing) togglePlay();
+  ds = F; viewIdx = 0; stripN = -1; termMode = "";
+  sys(`Xem lại log: ${F.frames.length} dòng STATE, ${F.sen.length} dòng SEN`);
+  scheduleRender();
+}
+
+/* ============================== NÚT BẤM ============================== */
+$("btnConnect").onclick = () => connect(false);
+$("btnPick").onclick = () => connect(true);
+$("btnReconnect").onclick = reconnectNow;
+$("btnDisconnect").onclick = disconnect;
+$("btnClear").onclick = () => { termCleared = LIVE.lines.length; term.textContent = ""; };
+$("btnSave").onclick = () => {
+  const out = LIVE.lines.map(l => stamp(l.t) + " " + (l.cls === "sys" ? "# " + l.text.replace(/^\[|\]$/g, "") : l.text));
+  const blob = new Blob([out.join("\n") + "\n"], { type: "text/plain" });
+  const a = document.createElement("a");
+  const d = new Date(), pad = n => String(n).padStart(2, "0");
+  a.download = `bt_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.txt`;
+  a.href = URL.createObjectURL(blob); a.click(); URL.revokeObjectURL(a.href);
+};
+$("btnOpenLog").onclick = () => $("file").click();
+$("file").onchange = async e => { const f = e.target.files[0]; if (f) loadLogText(await f.text(), f.name); e.target.value = ""; };
+$("btnPaste").onclick = () => { $("paste").value = ""; $("dlgPaste").showModal(); };
+$("btnPasteCancel").onclick = () => $("dlgPaste").close();
+$("btnPasteOk").onclick = () => { $("dlgPaste").close(); loadLogText($("paste").value); };
+document.querySelectorAll("button.k-btn[data-k]").forEach(b => b.onclick = () => sendKey(b.dataset.k));
+$("keys").addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  let k = null;
+  if (e.key === "Enter") k = "\r";
+  else if (e.key.length === 1) k = e.key;
+  if (k !== null) { e.preventDefault(); sendKey(k); }
+});
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadLogText(await f.text(), f.name); });
+
+setConn("", hasSerial ? "Chưa kết nối" : "Trình duyệt không hỗ trợ");
+vShow();
+render();
+window.xeDua = { loadLogText, onLine };   /* để thử nghiệm */
+</script>
+</body>
+</html>
